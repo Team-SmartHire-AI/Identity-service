@@ -37,6 +37,27 @@ export class AppError extends Error {
     return new AppError(message, HTTP_STATUS.NOT_FOUND, code);
   }
 
+  public static unauthorized(
+    message: string = RESPONSE_MESSAGES.INVALID_CREDENTIALS,
+    code: string = ERROR_CODES.UNAUTHORIZED,
+  ): AppError {
+    return new AppError(message, HTTP_STATUS.UNAUTHORIZED, code);
+  }
+
+  public static forbidden(
+    message: string = RESPONSE_MESSAGES.ACCOUNT_SUSPENDED,
+    code: string = ERROR_CODES.FORBIDDEN,
+  ): AppError {
+    return new AppError(message, HTTP_STATUS.FORBIDDEN, code);
+  }
+
+  public static conflict(
+    message: string = RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS,
+    code: string = ERROR_CODES.CONFLICT,
+  ): AppError {
+    return new AppError(message, HTTP_STATUS.CONFLICT, code);
+  }
+
   public static internal(
     message: string = RESPONSE_MESSAGES.INTERNAL_SERVER_ERROR,
     code: string = ERROR_CODES.INTERNAL_SERVER_ERROR,

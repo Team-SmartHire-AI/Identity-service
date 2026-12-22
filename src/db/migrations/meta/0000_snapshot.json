@@ -63,9 +63,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -77,12 +75,7 @@
     "public.user_status": {
       "name": "user_status",
       "schema": "public",
-      "values": [
-        "ACTIVE",
-        "UNVERIFIED",
-        "SUSPENDED",
-        "INVITED"
-      ]
+      "values": ["ACTIVE", "UNVERIFIED", "SUSPENDED", "INVITED"]
     }
   },
   "schemas": {},

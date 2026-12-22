@@ -25,6 +25,31 @@ function isMalformedJsonError(err: unknown): err is BodyParserSyntaxError {
   return syntaxErr.type === 'entity.parse.failed' || syntaxErr.status === HTTP_STATUS.BAD_REQUEST;
 }
 
+function sanitizeErrorForLog(err: unknown): unknown {
+  if (!(err instanceof Error)) {
+    return err;
+  }
+
+  const record = err as unknown as Record<string, unknown>;
+  const safeErr: Record<string, unknown> = {
+    name: err.name,
+    message: err.message,
+    stack: err.stack,
+  };
+
+  if (typeof record['code'] === 'string') {
+    safeErr['code'] = record['code'];
+  }
+  if (record['cause'] instanceof Error) {
+    safeErr['cause'] = {
+      name: record['cause'].name,
+      message: record['cause'].message,
+    };
+  }
+
+  return safeErr;
+}
+
 export function errorMiddleware(
   err: unknown,
   req: Request,
@@ -109,7 +134,7 @@ export function errorMiddleware(
 
   logger.error(
     {
-      err,
+      err: sanitizeErrorForLog(err),
       requestId,
       method: req.method,
       path: sanitizedPath,

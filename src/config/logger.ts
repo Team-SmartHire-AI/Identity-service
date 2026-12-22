@@ -41,6 +41,8 @@ const loggerOptions: LoggerOptions = {
       '*.secret',
       '*.authorization',
       '*.cookie',
+      'err.params',
+      'err.cause.params',
     ],
     censor: '[REDACTED]',
   },
