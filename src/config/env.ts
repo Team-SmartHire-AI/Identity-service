@@ -31,6 +31,14 @@ const envSchema = z.object({
     .refine((value) => value.startsWith('postgres://') || value.startsWith('postgresql://'), {
       message: 'DATABASE_URL must be a valid PostgreSQL connection string',
     }),
+  RABBITMQ_URL: z
+    .string()
+    .trim()
+    .min(1, 'RABBITMQ_URL is required')
+    .refine((value) => value.startsWith('amqp://') || value.startsWith('amqps://'), {
+      message: 'RABBITMQ_URL must be a valid AMQP connection string',
+    }),
+  RABBITMQ_EXCHANGE: z.string().trim().min(1).default('smarthire.events'),
 });
 
 function parseCorsOrigins(rawCorsOrigin: string): string[] {
@@ -64,6 +72,8 @@ export interface EnvConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   corsOrigins: string[];
   databaseUrl: string;
+  rabbitmqUrl: string;
+  rabbitmqExchange: string;
   isDevelopment: boolean;
   isTest: boolean;
   isProduction: boolean;
@@ -88,6 +98,8 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     logLevel: parsed.data.LOG_LEVEL,
     corsOrigins,
     databaseUrl: parsed.data.DATABASE_URL,
+    rabbitmqUrl: parsed.data.RABBITMQ_URL,
+    rabbitmqExchange: parsed.data.RABBITMQ_EXCHANGE,
     isDevelopment: parsed.data.NODE_ENV === 'development',
     isTest: parsed.data.NODE_ENV === 'test',
     isProduction: parsed.data.NODE_ENV === 'production',

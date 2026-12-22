@@ -22,4 +22,12 @@ export const LOG_MESSAGES = {
   MALFORMED_JSON: 'Malformed JSON request body',
   VALIDATION_FAILED: 'Validation failed',
   UNEXPECTED_ERROR: 'Unexpected internal server error',
+  POSTGRES_CONNECTED: 'PostgreSQL connection verified',
+  POSTGRES_POOL_ERROR: 'Unexpected PostgreSQL pool error',
+  POSTGRES_CLOSED: 'PostgreSQL connection pool closed',
+  RABBITMQ_CONNECTED: 'RabbitMQ connection and exchange initialized',
+  RABBITMQ_CONNECTION_ERROR: 'RabbitMQ connection error',
+  RABBITMQ_CONNECTION_CLOSED: 'RabbitMQ connection closed',
+  RABBITMQ_CHANNEL_ERROR: 'RabbitMQ channel error',
+  RABBITMQ_CLOSED: 'RabbitMQ connection closed gracefully',
 } as const;

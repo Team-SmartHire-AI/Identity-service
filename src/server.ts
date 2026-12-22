@@ -2,8 +2,9 @@ import { createServer, type Server } from 'node:http';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { closePostgresPool } from './config/postgres.js';
+import { closeRabbitMq } from './config/rabbitmq.js';
 import { APP_LIMITS, LOG_MESSAGES } from './constants/index.js';
-import { pool } from './db/index.js';
 
 const app = createApp();
 const server: Server = createServer(app);
@@ -44,14 +45,13 @@ function gracefulShutdown(signal: string, exitCode = 0): void {
       process.exit(1);
     }
 
-    pool
-      .end()
+    Promise.all([closePostgresPool(), closeRabbitMq()])
       .then(() => {
         logger.info({ exitCode: shutdownExitCode }, LOG_MESSAGES.SERVER_CLOSED);
         process.exit(shutdownExitCode);
       })
-      .catch((poolErr: unknown) => {
-        logger.error({ err: poolErr }, LOG_MESSAGES.SERVER_CLOSE_ERROR);
+      .catch((closeErr: unknown) => {
+        logger.error({ err: closeErr }, LOG_MESSAGES.SERVER_CLOSE_ERROR);
         process.exit(1);
       });
   });
