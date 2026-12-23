@@ -3,11 +3,13 @@ import { RESPONSE_MESSAGES } from '../constants/index.js';
 import type {
   AuthLoginResult,
   LoginRequestDto,
+  RecruiterRegisterRequestDto,
   RegisterRequestDto,
   RegisterResponseDto,
 } from '../dtos/auth.dto.js';
 import { AppError } from '../errors/app.error.js';
 import { AuthMapper } from '../mappers/auth.mapper.js';
+import type { UserRole } from '../models/user.model.js';
 import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
 import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.interface.js';
 import type { IAuthService } from './interfaces/auth.service.interface.js';
@@ -20,9 +22,32 @@ export class AuthService implements IAuthService {
     private readonly passwordHasher: IPasswordHasher,
     private readonly tokenService: ITokenService,
     private readonly authEventPublisher?: IAuthEventPublisher,
-  ) {}
+  ) { }
 
   public async register(input: RegisterRequestDto): Promise<RegisterResponseDto> {
+    return this.createAccount({
+      name: input.fullName.trim(),
+      email: input.email,
+      password: input.password,
+      role: 'CANDIDATE',
+    });
+  }
+
+  public async registerRecruiter(input: RecruiterRegisterRequestDto,): Promise<RegisterResponseDto> {
+    return this.createAccount({
+      name: input.companyName.trim(),
+      email: input.email,
+      password: input.password,
+      role: 'RECRUITER',
+    });
+  }
+
+  private async createAccount(input: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }): Promise<RegisterResponseDto> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const existingUser = await this.userRepository.findByEmail(normalizedEmail);
 
@@ -32,9 +57,10 @@ export class AuthService implements IAuthService {
 
     const hashedPassword = await this.passwordHasher.hash(input.password);
     const createdUser = await this.userRepository.createUser({
-      name: input.fullName.trim(),
+      name: input.name,
       email: normalizedEmail,
       password: hashedPassword,
+      role: input.role,
     });
 
     const userDto = AuthMapper.toUserDto(createdUser);

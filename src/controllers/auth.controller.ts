@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express';
 import { env } from '../config/env.js';
 import { AUTH_COOKIE_CONFIG, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
-import type { LoginRequestDto, RegisterRequestDto } from '../dtos/auth.dto.js';
+import type {
+  LoginRequestDto,
+  RecruiterRegisterRequestDto,
+  RegisterRequestDto,
+} from '../dtos/auth.dto.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
 import { sendSuccess } from '../utils/api-response.js';
 
@@ -10,6 +14,11 @@ export class AuthController {
 
   public readonly register = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.register(req.body as RegisterRequestDto);
+    sendSuccess(res, HTTP_STATUS.CREATED, RESPONSE_MESSAGES.REGISTER_SUCCESS, result);
+  };
+
+  public readonly registerRecruiter = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.authService.registerRecruiter(req.body as RecruiterRegisterRequestDto,);
     sendSuccess(res, HTTP_STATUS.CREATED, RESPONSE_MESSAGES.REGISTER_SUCCESS, result);
   };
 

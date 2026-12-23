@@ -40,6 +40,7 @@ export class InMemoryUserRepository
       name: input.name,
       email: normalizedEmail,
       password: input.password,
+      role: input.role ?? 'CANDIDATE',
       status: input.status ?? 'UNVERIFIED',
       createdAt: now,
       updatedAt: now,

@@ -4,5 +4,6 @@ export const API_ROUTES = {
   API_V1_PREFIX: '/api/v1',
   AUTH_PREFIX: '/auth',
   AUTH_REGISTER: '/register',
+  AUTH_RECRUITER_REGISTER: '/recruiter/register',
   AUTH_LOGIN: '/login',
 } as const;

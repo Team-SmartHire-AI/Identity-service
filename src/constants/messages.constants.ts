@@ -16,9 +16,17 @@ export const RESPONSE_MESSAGES = {
 export const VALIDATION_MESSAGES = {
   FULL_NAME_REQUIRED: 'Full name is required',
   FULL_NAME_MIN: 'Name must be at least 2 characters',
+  COMPANY_NAME_REQUIRED: 'Company name is required',
+  COMPANY_NAME_MIN: 'Company name must be at least 2 characters',
   EMAIL_INVALID: 'Please enter a valid email address',
+  BUSINESS_EMAIL_REQUIRED:
+    'Please use a business email address (personal emails are not allowed)',
   PASSWORD_REQUIRED: 'Password is required',
   PASSWORD_STRENGTH: 'Password must be at least 8 characters and include a letter and a number',
+  PASSWORD_MIN_LENGTH: 'Password must be at least 8 characters',
+  PASSWORD_MAX_LENGTH: 'Password must not exceed 20 characters',
+  PASSWORD_NUMBER_REQUIRED: 'Password must contain at least one number',
+  PASSWORD_SPECIAL_REQUIRED: 'Password must contain at least one special character',
 } as const;
 
 export const LOG_MESSAGES = {

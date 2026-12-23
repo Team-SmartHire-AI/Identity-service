@@ -133,4 +133,79 @@ describe('AuthService', () => {
       statusCode: HTTP_STATUS.FORBIDDEN,
     });
   });
+
+  it('registers a recruiter with RECRUITER role, UNVERIFIED status, hashed password, and publishes event', async () => {
+    const { authService, userRepository, passwordHasher, publishUserRegistered } =
+      createTestAuthService();
+
+    const result = await authService.registerRecruiter({
+      companyName: '  Acme Corp  ',
+      email: 'HR@AcmeCorp.com ',
+      password: 'Password@123',
+    });
+
+    expect(result.user).toMatchObject({
+      name: 'Acme Corp',
+      email: 'hr@acmecorp.com',
+      role: 'RECRUITER',
+      status: 'UNVERIFIED',
+    });
+    expect(result.user).not.toHaveProperty('password');
+    expect(publishUserRegistered).toHaveBeenCalledWith(result.user);
+
+    const persisted = await userRepository.findByEmail('hr@acmecorp.com');
+    expect(persisted).not.toBeNull();
+    expect(persisted?.password).not.toBe('Password@123');
+    expect(await passwordHasher.verify('Password@123', persisted!.password)).toBe(true);
+  });
+
+  it('rejects duplicate recruiter email with 409 CONFLICT', async () => {
+    const { authService } = createTestAuthService();
+
+    await authService.registerRecruiter({
+      companyName: 'Acme Corp',
+      email: 'hr@acmecorp.com',
+      password: 'Password@123',
+    });
+
+    await expect(
+      authService.registerRecruiter({
+        companyName: 'Acme Two',
+        email: 'HR@AcmeCorp.com',
+        password: 'Password@123',
+      }),
+    ).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.CONFLICT,
+    });
+  });
+
+  it('propagates password hashing and user creation failures', async () => {
+    const { userRepository, passwordHasher } = createTestAuthService();
+    vi.spyOn(passwordHasher, 'hash').mockRejectedValueOnce(new Error('Hash failure'));
+    const tokenService = new HmacTokenService({
+      accessSecret: 'test_access_secret_key_123456',
+      refreshSecret: 'test_refresh_secret_key_123456',
+      accessTtlSeconds: 900,
+      refreshTtlSeconds: 604800,
+    });
+    const service = new AuthService(userRepository, passwordHasher, tokenService);
+
+    await expect(
+      service.registerRecruiter({
+        companyName: 'Acme Corp',
+        email: 'hr@acmecorp.com',
+        password: 'Password@123',
+      }),
+    ).rejects.toThrow('Hash failure');
+
+    vi.spyOn(userRepository, 'createUser').mockRejectedValueOnce(new Error('DB write failure'));
+
+    await expect(
+      service.registerRecruiter({
+        companyName: 'Acme Corp',
+        email: 'hr2@acmecorp.com',
+        password: 'Password@123',
+      }),
+    ).rejects.toThrow('DB write failure');
+  });
 });

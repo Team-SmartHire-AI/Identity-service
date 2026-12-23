@@ -1,10 +1,16 @@
-import type { UserStatus } from '../models/user.model.js';
+import type { UserRole, UserStatus } from '../models/user.model.js';
 
 export interface RegisterRequestDto {
   fullName: string;
   email: string;
   password: string;
   role?: 'candidate';
+}
+
+export interface RecruiterRegisterRequestDto {
+  companyName: string;
+  email: string;
+  password: string;
 }
 
 export interface LoginRequestDto {
@@ -16,6 +22,7 @@ export interface AuthUserDto {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
   status: UserStatus;
 }
 

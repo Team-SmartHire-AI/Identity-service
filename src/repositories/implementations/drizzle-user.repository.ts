@@ -46,6 +46,7 @@ export class DrizzleUserRepository implements IUserRepository {
       name: item.name,
       email: item.email,
       password: item.password,
+      role: item.role,
       status: item.status,
     });
   }
@@ -59,6 +60,7 @@ export class DrizzleUserRepository implements IUserRepository {
           name: input.name,
           email: normalizedEmail,
           password: input.password,
+          ...(input.role ? { role: input.role } : {}),
           ...(input.status ? { status: input.status } : {}),
         })
         .returning();
