@@ -14,6 +14,7 @@ import {
   RESPONSE_MESSAGES,
 } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
+import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 
 const REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_REGISTER}`;
@@ -27,6 +28,7 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     const app = createApp(
       createContainer({
         userRepository: new InMemoryUserRepository(),
+        otpRepository: new InMemoryOtpRepository(),
       }),
     );
     await new Promise<void>((resolve) => {

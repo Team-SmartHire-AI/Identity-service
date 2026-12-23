@@ -30,6 +30,7 @@ describe('parseEnv production JWT validation', () => {
       ...baseValidEnv,
       JWT_ACCESS_SECRET: 'real_random_access_secret_value_12345',
       JWT_REFRESH_SECRET: 'real_random_refresh_secret_value_12345',
+      OTP_HMAC_SECRET: 'real_random_otp_hmac_secret_value_12345',
     });
 
     expect(config.isProduction).toBe(true);

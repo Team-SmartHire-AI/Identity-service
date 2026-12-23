@@ -40,3 +40,16 @@ export interface AuthLoginResult {
   refreshToken: string;
   refreshTokenMaxAgeMs: number;
 }
+
+export interface VerifyOtpRequestDto {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyOtpResponseDto {
+  user: AuthUserDto;
+}
+
+export interface ResendOtpRequestDto {
+  email: string;
+}

@@ -58,6 +58,13 @@ export class AppError extends Error {
     return new AppError(message, HTTP_STATUS.CONFLICT, code);
   }
 
+  public static tooManyRequests(
+    message: string = RESPONSE_MESSAGES.TOO_MANY_REQUESTS,
+    code: string = ERROR_CODES.TOO_MANY_REQUESTS,
+  ): AppError {
+    return new AppError(message, HTTP_STATUS.TOO_MANY_REQUESTS, code);
+  }
+
   public static internal(
     message: string = RESPONSE_MESSAGES.INTERNAL_SERVER_ERROR,
     code: string = ERROR_CODES.INTERNAL_SERVER_ERROR,

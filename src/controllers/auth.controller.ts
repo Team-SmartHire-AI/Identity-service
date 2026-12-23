@@ -5,6 +5,8 @@ import type {
   LoginRequestDto,
   RecruiterRegisterRequestDto,
   RegisterRequestDto,
+  ResendOtpRequestDto,
+  VerifyOtpRequestDto,
 } from '../dtos/auth.dto.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
 import { sendSuccess } from '../utils/api-response.js';
@@ -20,6 +22,16 @@ export class AuthController {
   public readonly registerRecruiter = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.registerRecruiter(req.body as RecruiterRegisterRequestDto,);
     sendSuccess(res, HTTP_STATUS.CREATED, RESPONSE_MESSAGES.REGISTER_SUCCESS, result);
+  };
+
+  public readonly verifyOtp = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.authService.verifyOtp(req.body as VerifyOtpRequestDto);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_VERIFIED_SUCCESS, result);
+  };
+
+  public readonly resendOtp = async (req: Request, res: Response): Promise<void> => {
+    await this.authService.resendOtp(req.body as ResendOtpRequestDto);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_RESEND_SUCCESS, null);
   };
 
   public readonly login = async (req: Request, res: Response): Promise<void> => {

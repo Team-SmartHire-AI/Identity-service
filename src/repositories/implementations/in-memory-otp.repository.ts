@@ -1,0 +1,95 @@
+import { randomUUID } from 'node:crypto';
+import type { CreateOtpInput, OtpRecord } from '../../models/otp.model.js';
+import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
+
+export class InMemoryOtpRepository implements IOtpRepository {
+  private readonly records: OtpRecord[] = [];
+
+  private clone(record: OtpRecord): OtpRecord {
+    return {
+      ...record,
+      expiresAt: new Date(record.expiresAt),
+      consumedAt: record.consumedAt ? new Date(record.consumedAt) : null,
+      createdAt: new Date(record.createdAt),
+      updatedAt: new Date(record.updatedAt),
+    };
+  }
+
+  public async findLatestByUserId(userId: string): Promise<OtpRecord | null> {
+    const matching = this.records
+      .filter((record) => record.userId === userId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+    const latest = matching[0];
+    return latest ? this.clone(latest) : null;
+  }
+
+  public async replaceUserOtp(input: CreateOtpInput): Promise<OtpRecord> {
+    for (let i = this.records.length - 1; i >= 0; i -= 1) {
+      if (this.records[i]?.userId === input.userId) {
+        this.records.splice(i, 1);
+      }
+    }
+
+    const now = new Date();
+    const created: OtpRecord = {
+      id: randomUUID(),
+      userId: input.userId,
+      otpHash: input.otpHash,
+      expiresAt: new Date(input.expiresAt),
+      attempts: 0,
+      consumedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.records.push(created);
+    return this.clone(created);
+  }
+
+  public async incrementAttempts(id: string): Promise<OtpRecord | null> {
+    const target = this.records.find((record) => record.id === id);
+    if (!target) {
+      return null;
+    }
+
+    target.attempts += 1;
+    target.updatedAt = new Date();
+    return this.clone(target);
+  }
+
+  public async consumeOtpIfValid(
+    id: string,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<OtpRecord | null> {
+    const target = this.records.find((record) => record.id === id);
+    if (!target) {
+      return null;
+    }
+
+    if (
+      target.consumedAt !== null ||
+      target.expiresAt.getTime() <= now.getTime() ||
+      target.attempts >= maxAttempts
+    ) {
+      return null;
+    }
+
+    target.consumedAt = new Date(now);
+    target.updatedAt = new Date();
+    return this.clone(target);
+  }
+
+  public async deleteExpired(now: Date): Promise<number> {
+    let removed = 0;
+    for (let i = this.records.length - 1; i >= 0; i -= 1) {
+      const record = this.records[i];
+      if (record && record.expiresAt.getTime() < now.getTime()) {
+        this.records.splice(i, 1);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+}

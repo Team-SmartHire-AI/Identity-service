@@ -2,11 +2,18 @@ export const RESPONSE_MESSAGES = {
   HEALTH_OK: 'Service is healthy',
   REGISTER_SUCCESS: 'Account created successfully',
   LOGIN_SUCCESS: 'Signed in successfully',
+  OTP_VERIFIED_SUCCESS: 'Email verified successfully',
+  OTP_RESEND_SUCCESS: 'If an unverified account exists for this email, a verification code has been sent',
   BAD_REQUEST: 'Invalid request data',
   VALIDATION_FAILED: 'Validation failed',
   INVALID_JSON: 'Malformed JSON in request body',
   INVALID_CREDENTIALS: 'Invalid email or password',
   ACCOUNT_SUSPENDED: 'Account is suspended',
+  ACCOUNT_NOT_PENDING_VERIFICATION: 'Account is not pending email verification',
+  OTP_INVALID_OR_EXPIRED: 'Invalid or expired verification code',
+  OTP_MAX_ATTEMPTS_EXCEEDED: 'Maximum verification attempts exceeded. Please request a new code',
+  OTP_RESEND_COOLDOWN: 'Please wait before requesting another verification code',
+  TOO_MANY_REQUESTS: 'Too many requests. Please try again later',
   EMAIL_ALREADY_EXISTS: 'An account with this email already exists',
   NOT_FOUND: 'Resource not found',
   INTERNAL_SERVER_ERROR: 'Internal server error',
@@ -27,6 +34,7 @@ export const VALIDATION_MESSAGES = {
   PASSWORD_MAX_LENGTH: 'Password must not exceed 20 characters',
   PASSWORD_NUMBER_REQUIRED: 'Password must contain at least one number',
   PASSWORD_SPECIAL_REQUIRED: 'Password must contain at least one special character',
+  OTP_INVALID: 'Verification code must be a 6-digit number',
 } as const;
 
 export const LOG_MESSAGES = {

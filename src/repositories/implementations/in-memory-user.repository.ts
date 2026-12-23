@@ -48,4 +48,12 @@ export class InMemoryUserRepository
 
     return this.create(user);
   }
+
+  public async markEmailVerified(id: string): Promise<User | null> {
+    const existing = await this.findById(id);
+    if (!existing || existing.status !== 'UNVERIFIED') {
+      return null;
+    }
+    return this.update(id, { status: 'ACTIVE' });
+  }
 }

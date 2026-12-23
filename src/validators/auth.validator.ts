@@ -73,3 +73,15 @@ export const recruiterRegisterBodySchema = z.object({
     .regex(/\d/, VALIDATION_MESSAGES.PASSWORD_NUMBER_REQUIRED)
     .regex(/[^A-Za-z0-9]/, VALIDATION_MESSAGES.PASSWORD_SPECIAL_REQUIRED),
 });
+
+export const verifyOtpBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
+  otp: z
+    .string({ error: VALIDATION_MESSAGES.OTP_INVALID })
+    .trim()
+    .regex(/^\d{6}$/, VALIDATION_MESSAGES.OTP_INVALID),
+});
+
+export const resendOtpBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
+});

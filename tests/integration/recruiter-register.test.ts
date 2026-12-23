@@ -16,6 +16,7 @@ import {
 } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
 import { AppError } from '../../src/errors/app.error.js';
+import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
 
@@ -55,6 +56,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
     const app = createApp(
       createContainer({
         userRepository: new InMemoryUserRepository(),
+        otpRepository: new InMemoryOtpRepository(),
       }),
     );
 
@@ -92,6 +94,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
     const app = createApp(
       createContainer({
         userRepository: new InMemoryUserRepository(),
+        otpRepository: new InMemoryOtpRepository(),
       }),
     );
 
@@ -117,7 +120,12 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
 
   test('returns 409 CONFLICT when email is already registered or DB throws unique constraint violation', async () => {
     const repo = new InMemoryUserRepository();
-    const app = createApp(createContainer({ userRepository: repo }));
+    const app = createApp(
+      createContainer({
+        userRepository: repo,
+        otpRepository: new InMemoryOtpRepository(),
+      }),
+    );
 
     await withTestServer(app, async (apiContext) => {
       const first = await apiContext.post(RECRUITER_REGISTER_PATH, {
@@ -155,6 +163,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
         throw AppError.conflict(RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS);
       },
       update: async () => null,
+      markEmailVerified: async () => null,
       delete: async () => false,
     };
 
@@ -182,6 +191,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
         throw new Error('Postgres secret connection error');
       },
       update: async () => null,
+      markEmailVerified: async () => null,
       delete: async () => false,
     };
 
