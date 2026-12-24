@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { RESPONSE_MESSAGES } from '../../constants/index.js';
-import { AppError } from '../../errors/app.error.js';
-import type { CreateUserInput, User } from '../../models/user.model.js';
-import type { IUserRepository } from '../interfaces/user.repository.interface.js';
+import { RESPONSE_MESSAGES } from '../../src/constants/index.js';
+import { AppError } from '../../src/errors/app.error.js';
+import type { CreateUserInput, User } from '../../src/models/user.model.js';
+import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
 export class InMemoryUserRepository

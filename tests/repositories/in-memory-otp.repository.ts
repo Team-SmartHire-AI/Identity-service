@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.js';
-import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
+import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../src/models/otp.model.js';
+import type { IOtpRepository } from '../../src/repositories/interfaces/otp.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
 export class InMemoryOtpRepository

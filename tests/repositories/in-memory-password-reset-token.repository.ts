@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type {
   CreatePasswordResetTokenInput,
   PasswordResetTokenRecord,
-} from '../../models/password-reset-token.model.js';
-import type { IPasswordResetTokenRepository } from '../interfaces/password-reset-token.repository.interface.js';
+} from '../../src/models/password-reset-token.model.js';
+import type { IPasswordResetTokenRepository } from '../../src/repositories/interfaces/password-reset-token.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
 export class InMemoryPasswordResetTokenRepository

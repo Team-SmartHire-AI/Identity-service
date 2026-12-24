@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
-} from '../../models/refresh-token.model.js';
-import type { IRefreshTokenRepository } from '../interfaces/refresh-token.repository.interface.js';
+} from '../../src/models/refresh-token.model.js';
+import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
 export class InMemoryRefreshTokenRepository

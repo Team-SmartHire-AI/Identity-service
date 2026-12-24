@@ -1,4 +1,4 @@
-import type { IBaseRepository } from '../interfaces/base.repository.interface.js';
+import type { IBaseRepository } from '../../src/repositories/interfaces/base.repository.interface.js';
 
 export abstract class BaseInMemoryRepository<
   T extends { id: ID },
