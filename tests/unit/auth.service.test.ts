@@ -1,14 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
+import { env } from '../../src/config/env.js';
 import { HTTP_STATUS } from '../../src/constants/index.js';
 import { AppError } from '../../src/errors/app.error.js';
+import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
+import { InMemoryPasswordResetTokenRepository } from '../../src/repositories/implementations/in-memory-password-reset-token.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 import { AuthService } from '../../src/services/auth.service.js';
 import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface.js';
 import { ScryptPasswordHasher } from '../../src/services/password-hasher.service.js';
 import { HmacTokenService } from '../../src/services/token.service.js';
 
-function createTestAuthService(publishUserRegistered = vi.fn().mockResolvedValue(undefined)) {
+function createTestAuthService(
+  publishUserRegistered = vi.fn().mockResolvedValue(undefined),
+  publishOtpEmailRequested = vi.fn().mockResolvedValue(undefined),
+  publishPasswordResetRequested = vi.fn().mockResolvedValue(undefined),
+) {
   const userRepository = new InMemoryUserRepository();
+  const otpRepository = new InMemoryOtpRepository();
+  const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
   const passwordHasher = new ScryptPasswordHasher();
   const tokenService = new HmacTokenService({
     accessSecret: 'test_access_secret_key_123456',
@@ -16,19 +25,40 @@ function createTestAuthService(publishUserRegistered = vi.fn().mockResolvedValue
     accessTtlSeconds: 900,
     refreshTtlSeconds: 604800,
   });
-  const publisher: IAuthEventPublisher = { publishUserRegistered };
+  const publisher: IAuthEventPublisher = {
+    publishUserRegistered,
+    publishOtpEmailRequested,
+    publishPasswordResetRequested,
+  };
 
   return {
     userRepository,
+    otpRepository,
+    passwordResetTokenRepository,
     passwordHasher,
-    authService: new AuthService(userRepository, passwordHasher, tokenService, publisher),
+    authService: new AuthService(
+      userRepository,
+      otpRepository,
+      passwordResetTokenRepository,
+      passwordHasher,
+      tokenService,
+      publisher,
+    ),
     publishUserRegistered,
+    publishOtpEmailRequested,
+    publishPasswordResetRequested,
   };
 }
 
 describe('AuthService', () => {
-  it('registers a new candidate, hashes the password, publishes an event, and omits password from DTO', async () => {
-    const { authService, userRepository, publishUserRegistered } = createTestAuthService();
+  it('registers a new candidate, hashes the password, stores OTP, publishes events, and omits password from DTO', async () => {
+    const {
+      authService,
+      userRepository,
+      otpRepository,
+      publishUserRegistered,
+      publishOtpEmailRequested,
+    } = createTestAuthService();
 
     const result = await authService.register({
       fullName: '  Jane Doe ',
@@ -42,10 +72,113 @@ describe('AuthService', () => {
     expect(result.user.status).toBe('UNVERIFIED');
     expect(result.user).not.toHaveProperty('password');
     expect(publishUserRegistered).toHaveBeenCalledWith(result.user);
+    expect(publishOtpEmailRequested).toHaveBeenCalledTimes(1);
+
+    const otpEvent = publishOtpEmailRequested.mock.calls[0]?.[0] as {
+      email: string;
+      otp: string;
+      purpose: string;
+    };
+    expect(otpEvent.email).toBe('jane@example.com');
+    expect(otpEvent.otp).toMatch(/^\d{6}$/);
+    expect(otpEvent.purpose).toBe('EMAIL_VERIFICATION');
 
     const persisted = await userRepository.findByEmail('jane@example.com');
     expect(persisted).not.toBeNull();
     expect(persisted?.password).not.toBe('Password1');
+
+    const persistedOtp = await otpRepository.findLatestByUserId(result.user.id);
+    expect(persistedOtp).not.toBeNull();
+    expect(persistedOtp?.attempts).toBe(0);
+    expect(persistedOtp?.consumedAt).toBeNull();
+  });
+
+  it('verifies valid OTP, updates user to ACTIVE, consumes OTP, and prevents reuse', async () => {
+    const { authService, otpRepository, publishOtpEmailRequested } = createTestAuthService();
+
+    const { user } = await authService.register({
+      fullName: 'Jane Doe',
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+
+    const otp = (publishOtpEmailRequested.mock.calls[0]?.[0] as { otp: string }).otp;
+    const verified = await authService.verifyOtp({ email: 'JANE@example.com', otp });
+
+    expect(verified.user.status).toBe('ACTIVE');
+    const latestOtp = await otpRepository.findLatestByUserId(user.id);
+    expect(latestOtp?.consumedAt).toBeInstanceOf(Date);
+
+    await expect(authService.verifyOtp({ email: 'jane@example.com', otp })).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.BAD_REQUEST,
+    });
+  });
+
+  it('increments attempts on wrong OTP and blocks after max attempts', async () => {
+    const { authService, publishOtpEmailRequested } = createTestAuthService();
+
+    await authService.register({
+      fullName: 'Jane Doe',
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+
+    const issuedOtp = (publishOtpEmailRequested.mock.calls[0]?.[0] as { otp: string }).otp;
+    const wrongOtp = issuedOtp === '000000' ? '999999' : '000000';
+
+    for (let i = 0; i < env.otpMaxAttempts; i += 1) {
+      await expect(
+        authService.verifyOtp({ email: 'jane@example.com', otp: wrongOtp }),
+      ).rejects.toMatchObject({
+        statusCode: HTTP_STATUS.BAD_REQUEST,
+      });
+    }
+
+    await expect(
+      authService.verifyOtp({ email: 'jane@example.com', otp: issuedOtp }),
+    ).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
+    });
+  });
+
+  it('resends OTP after cooldown, publishes new OTP event, and invalidates previous OTP', async () => {
+    const { authService, otpRepository, publishOtpEmailRequested } = createTestAuthService();
+
+    const { user } = await authService.register({
+      fullName: 'Jane Doe',
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+
+    const firstOtp = (publishOtpEmailRequested.mock.calls[0]?.[0] as { otp: string }).otp;
+
+    await expect(authService.resendOtp({ email: 'jane@example.com' })).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
+    });
+
+    const firstRecord = await otpRepository.findLatestByUserId(user.id);
+    expect(firstRecord).not.toBeNull();
+    await otpRepository.update(firstRecord!.id, {
+      createdAt: new Date(Date.now() - (env.otpResendCooldownSeconds + 5) * 1000),
+    });
+
+    await authService.resendOtp({ email: 'JANE@example.com' });
+    expect(publishOtpEmailRequested).toHaveBeenCalledTimes(2);
+
+    const updatedFirst = await otpRepository.findById(firstRecord!.id);
+    expect(updatedFirst?.consumedAt).toBeInstanceOf(Date);
+
+    const secondOtp = (publishOtpEmailRequested.mock.calls[1]?.[0] as { otp: string }).otp;
+    if (firstOtp !== secondOtp) {
+      await expect(
+        authService.verifyOtp({ email: 'jane@example.com', otp: firstOtp }),
+      ).rejects.toMatchObject({
+        statusCode: HTTP_STATUS.BAD_REQUEST,
+      });
+    }
+
+    const verified = await authService.verifyOtp({ email: 'jane@example.com', otp: secondOtp });
+    expect(verified.user.status).toBe('ACTIVE');
   });
 
   it('rejects duplicate email registration with 409 CONFLICT', async () => {
@@ -132,5 +265,79 @@ describe('AuthService', () => {
     ).rejects.toMatchObject({
       statusCode: HTTP_STATUS.FORBIDDEN,
     });
+  });
+
+  it('publishes password reset event on forgotPassword, prevents enumeration, and resets password once', async () => {
+    const { authService, passwordResetTokenRepository, publishPasswordResetRequested } =
+      createTestAuthService();
+
+    // Unknown email succeeds silently without publishing
+    await authService.forgotPassword({ email: 'unknown@example.com' });
+    expect(publishPasswordResetRequested).not.toHaveBeenCalled();
+
+    const { user } = await authService.register({
+      fullName: 'Jane Doe',
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+
+    await authService.forgotPassword({ email: 'JANE@example.com' });
+    expect(publishPasswordResetRequested).toHaveBeenCalledTimes(1);
+
+    const eventPayload = publishPasswordResetRequested.mock.calls[0]?.[0] as {
+      email: string;
+      resetToken: string;
+      resetUrl: string;
+      purpose: string;
+    };
+    expect(eventPayload.email).toBe('jane@example.com');
+    expect(eventPayload.purpose).toBe('PASSWORD_RESET');
+    expect(eventPayload.resetUrl).toContain(eventPayload.resetToken);
+
+    // Cooldown rejects rapid repeat forgot-password requests
+    await expect(authService.forgotPassword({ email: 'jane@example.com' })).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
+    });
+
+    // Advance createdAt past cooldown and verify second request invalidates first token
+    const firstTokenRecord = await passwordResetTokenRepository.findLatestByUserId(user.id);
+    await passwordResetTokenRepository.update(firstTokenRecord!.id, {
+      createdAt: new Date(Date.now() - (env.passwordResetCooldownSeconds + 5) * 1000),
+    });
+
+    await authService.forgotPassword({ email: 'jane@example.com' });
+    expect(publishPasswordResetRequested).toHaveBeenCalledTimes(2);
+    const secondTokenPayload = publishPasswordResetRequested.mock.calls[1]?.[0] as {
+      resetToken: string;
+    };
+
+    // Stale token fails
+    await expect(
+      authService.resetPassword({ token: eventPayload.resetToken, newPassword: 'NewPassword1' }),
+    ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
+
+    // Latest token updates password and invalidates itself
+    await authService.resetPassword({
+      token: secondTokenPayload.resetToken,
+      newPassword: 'NewPassword1',
+    });
+
+    await expect(
+      authService.login({ email: 'jane@example.com', password: 'Password1' }),
+    ).rejects.toMatchObject({ statusCode: HTTP_STATUS.UNAUTHORIZED });
+
+    const loginResult = await authService.login({
+      email: 'jane@example.com',
+      password: 'NewPassword1',
+    });
+    expect(loginResult.response.user.email).toBe('jane@example.com');
+
+    // Token reuse fails
+    await expect(
+      authService.resetPassword({
+        token: secondTokenPayload.resetToken,
+        newPassword: 'AnotherPassword1',
+      }),
+    ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
   });
 });

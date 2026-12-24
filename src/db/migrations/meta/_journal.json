@@ -8,6 +8,20 @@
       "when": 1797940473328,
       "tag": "0000_thin_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798041858946,
+      "tag": "0001_curvy_mesmero",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798043182698,
+      "tag": "0002_blue_skreet",
+      "breakpoints": true
     }
   ]
 }

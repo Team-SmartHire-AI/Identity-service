@@ -24,3 +24,31 @@ export const loginBodySchema = z.object({
     .regex(PASSWORD_STRENGTH_PATTERN, VALIDATION_MESSAGES.PASSWORD_STRENGTH)
     .max(128),
 });
+
+export const verifyOtpBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
+  otp: z
+    .string({ error: VALIDATION_MESSAGES.OTP_INVALID })
+    .trim()
+    .regex(/^\d{6}$/, VALIDATION_MESSAGES.OTP_INVALID),
+});
+
+export const resendOtpBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
+});
+
+export const forgotPasswordBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
+});
+
+export const resetPasswordBodySchema = z.object({
+  token: z
+    .string({ error: VALIDATION_MESSAGES.RESET_TOKEN_REQUIRED })
+    .trim()
+    .min(16, VALIDATION_MESSAGES.RESET_TOKEN_REQUIRED)
+    .max(256),
+  newPassword: z
+    .string({ error: VALIDATION_MESSAGES.PASSWORD_REQUIRED })
+    .regex(PASSWORD_STRENGTH_PATTERN, VALIDATION_MESSAGES.PASSWORD_STRENGTH)
+    .max(128),
+});

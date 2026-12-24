@@ -51,6 +51,26 @@ const envSchema = z.object({
     .default('dev_only_change_me_refresh_secret_key'),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().min(300).max(2592000).default(604800),
+  OTP_HMAC_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'OTP_HMAC_SECRET must be at least 16 characters')
+    .default('dev_only_change_me_otp_hmac_secret_key'),
+  OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(600).default(30),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  FRONTEND_URL: z
+    .string()
+    .trim()
+    .url('FRONTEND_URL must be a valid URL')
+    .default('http://localhost:5173'),
+  PASSWORD_RESET_HMAC_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'PASSWORD_RESET_HMAC_SECRET must be at least 16 characters')
+    .default('dev_only_change_me_reset_hmac_secret_key'),
+  PASSWORD_RESET_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  PASSWORD_RESET_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(600).default(30),
 });
 
 function parseCorsOrigins(rawCorsOrigin: string): string[] {
@@ -90,6 +110,14 @@ export interface EnvConfig {
   jwtRefreshSecret: string;
   jwtAccessTtlSeconds: number;
   jwtRefreshTtlSeconds: number;
+  otpHmacSecret: string;
+  otpTtlSeconds: number;
+  otpResendCooldownSeconds: number;
+  otpMaxAttempts: number;
+  frontendUrl: string;
+  passwordResetHmacSecret: string;
+  passwordResetTtlSeconds: number;
+  passwordResetCooldownSeconds: number;
   isDevelopment: boolean;
   isTest: boolean;
   isProduction: boolean;
@@ -97,6 +125,8 @@ export interface EnvConfig {
 
 const DEV_DEFAULT_JWT_ACCESS_SECRET = 'dev_only_change_me_access_secret_key';
 const DEV_DEFAULT_JWT_REFRESH_SECRET = 'dev_only_change_me_refresh_secret_key';
+const DEV_DEFAULT_OTP_HMAC_SECRET = 'dev_only_change_me_otp_hmac_secret_key';
+const DEV_DEFAULT_RESET_HMAC_SECRET = 'dev_only_change_me_reset_hmac_secret_key';
 
 function isUnsafeSecretPlaceholder(value: string): boolean {
   const lowered = value.trim().toLowerCase();
@@ -116,6 +146,8 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
   if (parsed.data.NODE_ENV === 'production') {
     const rawAccess = rawEnv['JWT_ACCESS_SECRET']?.trim() ?? '';
     const rawRefresh = rawEnv['JWT_REFRESH_SECRET']?.trim() ?? '';
+    const rawOtpSecret = rawEnv['OTP_HMAC_SECRET']?.trim() ?? '';
+    const rawResetSecret = rawEnv['PASSWORD_RESET_HMAC_SECRET']?.trim() ?? '';
     const secretErrors: string[] = [];
 
     if (
@@ -136,25 +168,22 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
         '- JWT_REFRESH_SECRET: An explicit non-placeholder secret is required in production',
       );
     }
-
-    if (secretErrors.length > 0) {
-      throw new Error(`Invalid environment configuration:\n${secretErrors.join('\n')}`);
-    }
-  }
-
-  if (parsed.data.NODE_ENV === 'production') {
-    const rawAccess = rawEnv['JWT_ACCESS_SECRET']?.trim() ?? '';
-    const rawRefresh = rawEnv['JWT_REFRESH_SECRET']?.trim() ?? '';
-    const secretErrors: string[] = [];
-
-    if (!rawAccess || rawAccess === DEV_DEFAULT_JWT_ACCESS_SECRET || isUnsafeSecretPlaceholder(rawAccess)) {
+    if (
+      !rawOtpSecret ||
+      rawOtpSecret === DEV_DEFAULT_OTP_HMAC_SECRET ||
+      isUnsafeSecretPlaceholder(rawOtpSecret)
+    ) {
       secretErrors.push(
-        '- JWT_ACCESS_SECRET: An explicit non-placeholder secret is required in production',
+        '- OTP_HMAC_SECRET: An explicit non-placeholder secret is required in production',
       );
     }
-    if (!rawRefresh || rawRefresh === DEV_DEFAULT_JWT_REFRESH_SECRET || isUnsafeSecretPlaceholder(rawRefresh)) {
+    if (
+      !rawResetSecret ||
+      rawResetSecret === DEV_DEFAULT_RESET_HMAC_SECRET ||
+      isUnsafeSecretPlaceholder(rawResetSecret)
+    ) {
       secretErrors.push(
-        '- JWT_REFRESH_SECRET: An explicit non-placeholder secret is required in production',
+        '- PASSWORD_RESET_HMAC_SECRET: An explicit non-placeholder secret is required in production',
       );
     }
 
@@ -178,6 +207,14 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     jwtRefreshSecret: parsed.data.JWT_REFRESH_SECRET,
     jwtAccessTtlSeconds: parsed.data.JWT_ACCESS_TTL_SECONDS,
     jwtRefreshTtlSeconds: parsed.data.JWT_REFRESH_TTL_SECONDS,
+    otpHmacSecret: parsed.data.OTP_HMAC_SECRET,
+    otpTtlSeconds: parsed.data.OTP_TTL_SECONDS,
+    otpResendCooldownSeconds: parsed.data.OTP_RESEND_COOLDOWN_SECONDS,
+    otpMaxAttempts: parsed.data.OTP_MAX_ATTEMPTS,
+    frontendUrl: parsed.data.FRONTEND_URL.replace(/\/+$/, ''),
+    passwordResetHmacSecret: parsed.data.PASSWORD_RESET_HMAC_SECRET,
+    passwordResetTtlSeconds: parsed.data.PASSWORD_RESET_TTL_SECONDS,
+    passwordResetCooldownSeconds: parsed.data.PASSWORD_RESET_COOLDOWN_SECONDS,
     isDevelopment: parsed.data.NODE_ENV === 'development',
     isTest: parsed.data.NODE_ENV === 'test',
     isProduction: parsed.data.NODE_ENV === 'production',

@@ -81,6 +81,14 @@ export class DrizzleUserRepository implements IUserRepository {
     return updated ?? null;
   }
 
+  public async markEmailVerified(userId: string): Promise<User | null> {
+    return this.update(userId, { status: 'ACTIVE' });
+  }
+
+  public async updatePassword(userId: string, hashedPassword: string): Promise<User | null> {
+    return this.update(userId, { password: hashedPassword });
+  }
+
   public async delete(id: string): Promise<boolean> {
     const deleted = await this.db.delete(users).where(eq(users.id, id)).returning({ id: users.id });
     return deleted.length > 0;

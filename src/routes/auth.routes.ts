@@ -2,7 +2,14 @@ import { Router } from 'express';
 import { API_ROUTES } from '../constants/index.js';
 import type { AuthController } from '../controllers/auth.controller.js';
 import { validate } from '../middlewares/validate.middleware.js';
-import { loginBodySchema, registerBodySchema } from '../validators/auth.validator.js';
+import {
+  forgotPasswordBodySchema,
+  loginBodySchema,
+  registerBodySchema,
+  resendOtpBodySchema,
+  resetPasswordBodySchema,
+  verifyOtpBodySchema,
+} from '../validators/auth.validator.js';
 
 export function createAuthRouter(authController: AuthController): Router {
   const router = Router();
@@ -14,6 +21,30 @@ export function createAuthRouter(authController: AuthController): Router {
   );
 
   router.post(API_ROUTES.AUTH_LOGIN, validate({ body: loginBodySchema }), authController.login);
+
+  router.post(
+    API_ROUTES.AUTH_VERIFY_OTP,
+    validate({ body: verifyOtpBodySchema }),
+    authController.verifyOtp,
+  );
+
+  router.post(
+    API_ROUTES.AUTH_RESEND_OTP,
+    validate({ body: resendOtpBodySchema }),
+    authController.resendOtp,
+  );
+
+  router.post(
+    API_ROUTES.AUTH_FORGOT_PASSWORD,
+    validate({ body: forgotPasswordBodySchema }),
+    authController.forgotPassword,
+  );
+
+  router.post(
+    API_ROUTES.AUTH_RESET_PASSWORD,
+    validate({ body: resetPasswordBodySchema }),
+    authController.resetPassword,
+  );
 
   return router;
 }

@@ -7,6 +7,7 @@ import {
   test,
 } from '@playwright/test';
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import {
   API_ROUTES,
   ERROR_CODES,
@@ -14,19 +15,42 @@ import {
   RESPONSE_MESSAGES,
 } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
+import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
+import { InMemoryPasswordResetTokenRepository } from '../../src/repositories/implementations/in-memory-password-reset-token.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 
 const REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_REGISTER}`;
 const LOGIN_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_LOGIN}`;
+const VERIFY_OTP_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_VERIFY_OTP}`;
+const RESEND_OTP_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RESEND_OTP}`;
+const FORGOT_PASSWORD_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_FORGOT_PASSWORD}`;
+const RESET_PASSWORD_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RESET_PASSWORD}`;
 
 test.describe('Authentication API (/api/v1/auth)', () => {
   let server: Server;
   let apiContext: APIRequestContext;
+  let otpRepository: InMemoryOtpRepository;
+  let passwordResetTokenRepository: InMemoryPasswordResetTokenRepository;
+  const publishedOtpEvents: Array<{ email: string; otp: string }> = [];
+  const publishedResetEvents: Array<{ email: string; resetToken: string }> = [];
 
   test.beforeAll(async () => {
+    otpRepository = new InMemoryOtpRepository();
+    passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
     const app = createApp(
       createContainer({
         userRepository: new InMemoryUserRepository(),
+        otpRepository,
+        passwordResetTokenRepository,
+        authEventPublisher: {
+          publishUserRegistered: async () => {},
+          publishOtpEmailRequested: async (payload) => {
+            publishedOtpEvents.push({ email: payload.email, otp: payload.otp });
+          },
+          publishPasswordResetRequested: async (payload) => {
+            publishedResetEvents.push({ email: payload.email, resetToken: payload.resetToken });
+          },
+        },
       }),
     );
     await new Promise<void>((resolve) => {
@@ -149,5 +173,78 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     expect(res.status()).toBe(HTTP_STATUS.BAD_REQUEST);
     expect(body.success).toBe(false);
     expect(body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+  });
+
+  test('verifies OTP, handles resend cooldown, and invalidates previous OTP via HTTP', async () => {
+    const email = 'otp.flow@example.com';
+    const registerRes = await apiContext.post(REGISTER_PATH, {
+      data: {
+        fullName: 'Otp Candidate',
+        email,
+        password: 'Password1',
+        role: 'candidate',
+      },
+    });
+    const registerBody = (await registerRes.json()) as {
+      data: { user: { id: string } };
+    };
+    expect(registerRes.status()).toBe(HTTP_STATUS.CREATED);
+
+    const firstEvent = publishedOtpEvents.find((item) => item.email === email);
+    expect(firstEvent?.otp).toMatch(/^\d{6}$/);
+
+    const cooldownRes = await apiContext.post(RESEND_OTP_PATH, {
+      data: { email },
+    });
+    expect(cooldownRes.status()).toBe(HTTP_STATUS.TOO_MANY_REQUESTS);
+
+    const firstRecord = await otpRepository.findLatestByUserId(registerBody.data.user.id);
+    await otpRepository.update(firstRecord!.id, {
+      createdAt: new Date(Date.now() - (env.otpResendCooldownSeconds + 5) * 1000),
+    });
+
+    const resendRes = await apiContext.post(RESEND_OTP_PATH, {
+      data: { email },
+    });
+    expect(resendRes.status()).toBe(HTTP_STATUS.OK);
+
+    const latestEvent = [...publishedOtpEvents].reverse().find((item) => item.email === email);
+    expect(latestEvent?.otp).toMatch(/^\d{6}$/);
+
+    if (firstEvent && latestEvent && firstEvent.otp !== latestEvent.otp) {
+      const staleOtpRes = await apiContext.post(VERIFY_OTP_PATH, {
+        data: { email, otp: firstEvent.otp },
+      });
+      expect(staleOtpRes.status()).toBe(HTTP_STATUS.BAD_REQUEST);
+    }
+
+    const verifyRes = await apiContext.post(VERIFY_OTP_PATH, {
+      data: { email, otp: latestEvent!.otp },
+    });
+    const verifyBody = (await verifyRes.json()) as {
+      success: boolean;
+      data: { user: { status: string } };
+    };
+    expect(verifyRes.status()).toBe(HTTP_STATUS.OK);
+    expect(verifyBody.success).toBe(true);
+    expect(verifyBody.data.user.status).toBe('ACTIVE');
+
+    const forgotRes = await apiContext.post(FORGOT_PASSWORD_PATH, {
+      data: { email },
+    });
+    expect(forgotRes.status()).toBe(HTTP_STATUS.OK);
+
+    const resetEvent = publishedResetEvents.find((item) => item.email === email);
+    expect(resetEvent?.resetToken).toBeTruthy();
+
+    const resetRes = await apiContext.post(RESET_PASSWORD_PATH, {
+      data: { token: resetEvent!.resetToken, newPassword: 'NewPassword1' },
+    });
+    expect(resetRes.status()).toBe(HTTP_STATUS.OK);
+
+    const loginNewRes = await apiContext.post(LOGIN_PATH, {
+      data: { email, password: 'NewPassword1' },
+    });
+    expect(loginNewRes.status()).toBe(HTTP_STATUS.OK);
   });
 });

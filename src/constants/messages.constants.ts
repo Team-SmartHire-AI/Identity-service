@@ -2,10 +2,22 @@ export const RESPONSE_MESSAGES = {
   HEALTH_OK: 'Service is healthy',
   REGISTER_SUCCESS: 'Account created successfully',
   LOGIN_SUCCESS: 'Signed in successfully',
+  OTP_VERIFIED_SUCCESS: 'Email verified successfully',
+  OTP_RESEND_SUCCESS: 'If an unverified account exists, a verification code has been sent',
+  FORGOT_PASSWORD_SUCCESS:
+    'If an account with that email exists, password reset instructions have been sent',
+  PASSWORD_RESET_SUCCESS: 'Password has been reset successfully',
   BAD_REQUEST: 'Invalid request data',
   VALIDATION_FAILED: 'Validation failed',
   INVALID_JSON: 'Malformed JSON in request body',
   INVALID_CREDENTIALS: 'Invalid email or password',
+  OTP_INVALID_OR_EXPIRED: 'Invalid or expired verification code',
+  OTP_MAX_ATTEMPTS_EXCEEDED:
+    'Maximum verification attempts exceeded. Please request a new verification code',
+  OTP_RESEND_COOLDOWN: 'Please wait before requesting a new verification code',
+  PASSWORD_RESET_TOKEN_INVALID: 'Invalid or expired password reset link',
+  PASSWORD_RESET_COOLDOWN: 'Please wait before requesting another password reset link',
+  ACCOUNT_NOT_PENDING_VERIFICATION: 'Account is already verified or cannot be verified',
   ACCOUNT_SUSPENDED: 'Account is suspended',
   EMAIL_ALREADY_EXISTS: 'An account with this email already exists',
   NOT_FOUND: 'Resource not found',
@@ -19,6 +31,8 @@ export const VALIDATION_MESSAGES = {
   EMAIL_INVALID: 'Please enter a valid email address',
   PASSWORD_REQUIRED: 'Password is required',
   PASSWORD_STRENGTH: 'Password must be at least 8 characters and include a letter and a number',
+  OTP_INVALID: 'Verification code must be exactly 6 digits',
+  RESET_TOKEN_REQUIRED: 'Password reset token is required',
 } as const;
 
 export const LOG_MESSAGES = {
@@ -45,4 +59,7 @@ export const LOG_MESSAGES = {
   RABBITMQ_CHANNEL_ERROR: 'RabbitMQ channel error',
   RABBITMQ_CLOSED: 'RabbitMQ connection closed gracefully',
   AUTH_EVENT_PUBLISH_FAILED: 'Failed to publish auth domain event to RabbitMQ',
+  OTP_EVENT_PUBLISH_FAILED: 'Failed to publish OTP email notification event to RabbitMQ',
+  PASSWORD_RESET_EVENT_PUBLISH_FAILED:
+    'Failed to publish password reset email notification event to RabbitMQ',
 } as const;

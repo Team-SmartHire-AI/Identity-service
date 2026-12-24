@@ -47,4 +47,12 @@ export class InMemoryUserRepository
 
     return this.create(user);
   }
+
+  public async markEmailVerified(userId: string): Promise<User | null> {
+    return this.update(userId, { status: 'ACTIVE', updatedAt: new Date() });
+  }
+
+  public async updatePassword(userId: string, hashedPassword: string): Promise<User | null> {
+    return this.update(userId, { password: hashedPassword, updatedAt: new Date() });
+  }
 }
