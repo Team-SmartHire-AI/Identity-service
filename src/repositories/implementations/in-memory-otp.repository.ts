@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateOtpInput, OtpRecord } from '../../models/otp.model.js';
+import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.js';
 import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
@@ -21,11 +21,14 @@ export class InMemoryOtpRepository
     };
   }
 
-  public async findLatestByUserId(userId: string): Promise<OtpRecord | null> {
+  public async findLatestByUserId(
+    userId: string,
+    purpose: OtpPurpose = 'EMAIL_VERIFICATION',
+  ): Promise<OtpRecord | null> {
     const allOtps = await this.findAll();
     let latest: OtpRecord | null = null;
     for (const record of allOtps) {
-      if (record.userId !== userId) {
+      if (record.userId !== userId || record.purpose !== purpose) {
         continue;
       }
       if (!latest || record.createdAt.getTime() >= latest.createdAt.getTime()) {
@@ -39,7 +42,11 @@ export class InMemoryOtpRepository
     const now = new Date();
     const allOtps = await this.findAll();
     for (const record of allOtps) {
-      if (record.userId === input.userId && record.consumedAt === null) {
+      if (
+        record.userId === input.userId &&
+        record.purpose === input.purpose &&
+        record.consumedAt === null
+      ) {
         await this.update(record.id, { consumedAt: now, updatedAt: now });
       }
     }
@@ -47,6 +54,7 @@ export class InMemoryOtpRepository
     const otpRecord: OtpRecord = {
       id: randomUUID(),
       userId: input.userId,
+      purpose: input.purpose,
       otpHash: input.otpHash,
       expiresAt: new Date(input.expiresAt),
       attempts: 0,

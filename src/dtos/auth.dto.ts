@@ -1,3 +1,4 @@
+import type { OtpPurpose } from '../models/otp.model.js';
 import type { UserStatus } from '../models/user.model.js';
 
 export interface RegisterRequestDto {
@@ -37,14 +38,17 @@ export interface AuthLoginResult {
 export interface VerifyOtpRequestDto {
   email: string;
   otp: string;
+  purpose?: OtpPurpose;
 }
 
 export interface VerifyOtpResponseDto {
   user: AuthUserDto;
+  resetToken?: string;
 }
 
 export interface ResendOtpRequestDto {
   email: string;
+  purpose?: OtpPurpose;
 }
 
 export interface ForgotPasswordRequestDto {

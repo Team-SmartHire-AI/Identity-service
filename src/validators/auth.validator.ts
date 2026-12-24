@@ -25,16 +25,23 @@ export const loginBodySchema = z.object({
     .max(128),
 });
 
+const otpPurposeSchema = z
+  .enum(['EMAIL_VERIFICATION', 'PASSWORD_RESET'])
+  .optional()
+  .default('EMAIL_VERIFICATION');
+
 export const verifyOtpBodySchema = z.object({
   email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
   otp: z
     .string({ error: VALIDATION_MESSAGES.OTP_INVALID })
     .trim()
     .regex(/^\d{6}$/, VALIDATION_MESSAGES.OTP_INVALID),
+  purpose: otpPurposeSchema,
 });
 
 export const resendOtpBodySchema = z.object({
   email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
+  purpose: otpPurposeSchema,
 });
 
 export const forgotPasswordBodySchema = z.object({

@@ -35,8 +35,7 @@ test.describe('Authentication API (/api/v1/auth)', () => {
   let otpRepository: InMemoryOtpRepository;
   let passwordResetTokenRepository: InMemoryPasswordResetTokenRepository;
   let refreshTokenRepository: InMemoryRefreshTokenRepository;
-  const publishedOtpEvents: Array<{ email: string; otp: string }> = [];
-  const publishedResetEvents: Array<{ email: string; resetToken: string }> = [];
+  const publishedOtpEvents: Array<{ email: string; otp: string; purpose: string }> = [];
 
   test.beforeAll(async () => {
     otpRepository = new InMemoryOtpRepository();
@@ -51,11 +50,13 @@ test.describe('Authentication API (/api/v1/auth)', () => {
         authEventPublisher: {
           publishUserRegistered: async () => {},
           publishOtpEmailRequested: async (payload) => {
-            publishedOtpEvents.push({ email: payload.email, otp: payload.otp });
+            publishedOtpEvents.push({
+              email: payload.email,
+              otp: payload.otp,
+              purpose: payload.purpose,
+            });
           },
-          publishPasswordResetRequested: async (payload) => {
-            publishedResetEvents.push({ email: payload.email, resetToken: payload.resetToken });
-          },
+          publishPasswordResetRequested: async () => {},
         },
       }),
     );
@@ -235,16 +236,33 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     expect(verifyBody.success).toBe(true);
     expect(verifyBody.data.user.status).toBe('ACTIVE');
 
+    const unknownForgotRes = await apiContext.post(FORGOT_PASSWORD_PATH, {
+      data: { email: 'missing@example.com' },
+    });
+    expect(unknownForgotRes.status()).toBe(HTTP_STATUS.NOT_FOUND);
+
     const forgotRes = await apiContext.post(FORGOT_PASSWORD_PATH, {
       data: { email },
     });
     expect(forgotRes.status()).toBe(HTTP_STATUS.OK);
 
-    const resetEvent = publishedResetEvents.find((item) => item.email === email);
-    expect(resetEvent?.resetToken).toBeTruthy();
+    const resetOtpEvent = [...publishedOtpEvents]
+      .reverse()
+      .find((item) => item.email === email && item.purpose === 'PASSWORD_RESET');
+    expect(resetOtpEvent?.otp).toMatch(/^\d{6}$/);
+
+    const verifyResetOtpRes = await apiContext.post(VERIFY_OTP_PATH, {
+      data: { email, otp: resetOtpEvent!.otp, purpose: 'PASSWORD_RESET' },
+    });
+    const verifyResetOtpBody = (await verifyResetOtpRes.json()) as {
+      success: boolean;
+      data: { resetToken?: string };
+    };
+    expect(verifyResetOtpRes.status()).toBe(HTTP_STATUS.OK);
+    expect(verifyResetOtpBody.data.resetToken).toBeTruthy();
 
     const resetRes = await apiContext.post(RESET_PASSWORD_PATH, {
-      data: { token: resetEvent!.resetToken, newPassword: 'NewPassword1' },
+      data: { token: verifyResetOtpBody.data.resetToken, newPassword: 'NewPassword1' },
     });
     expect(resetRes.status()).toBe(HTTP_STATUS.OK);
 

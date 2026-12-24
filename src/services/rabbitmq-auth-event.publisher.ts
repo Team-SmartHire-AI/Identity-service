@@ -10,11 +10,17 @@ import type {
 const MAX_PUBLISH_ATTEMPTS = 3;
 const BASE_RETRY_DELAY_MS = 100;
 
-const ROUTING_KEYS = {
+export const ROUTING_KEYS = {
   USER_REGISTERED: 'identity.user.registered',
-  OTP_EMAIL_REQUESTED: 'identity.auth.otp_requested',
+  OTP_EMAIL_REQUESTED: 'identity.email.otp.requested',
   PASSWORD_RESET_REQUESTED: 'identity.auth.password_reset_requested',
 } as const;
+
+export interface OtpEmailRequestedEvent {
+  to: string;
+  otp: string;
+  expiresAt: string;
+}
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,34 +28,44 @@ function delay(ms: number): Promise<void> {
 
 export class RabbitMqAuthEventPublisher implements IAuthEventPublisher {
   public async publishUserRegistered(user: AuthUserDto): Promise<void> {
-    await this.publishEvent(ROUTING_KEYS.USER_REGISTERED, user);
+    await this.publishWrappedEvent(ROUTING_KEYS.USER_REGISTERED, user);
   }
 
   public async publishOtpEmailRequested(payload: OtpEmailNotificationPayload): Promise<void> {
-    await this.publishEvent(ROUTING_KEYS.OTP_EMAIL_REQUESTED, payload);
+    const event: OtpEmailRequestedEvent = {
+      to: payload.email,
+      otp: payload.otp,
+      expiresAt: payload.expiresAt,
+    };
+
+    await this.publishWithRetry(ROUTING_KEYS.OTP_EMAIL_REQUESTED, event);
   }
 
   public async publishPasswordResetRequested(
     payload: PasswordResetNotificationPayload,
   ): Promise<void> {
-    await this.publishEvent(ROUTING_KEYS.PASSWORD_RESET_REQUESTED, payload);
+    await this.publishWrappedEvent(ROUTING_KEYS.PASSWORD_RESET_REQUESTED, payload);
   }
 
-  private async publishEvent<T>(routingKey: string, data: T): Promise<void> {
-    if (env.isTest) {
-      return;
-    }
-
+  private async publishWrappedEvent<T>(routingKey: string, data: T): Promise<void> {
     const eventPayload = {
       event: routingKey,
       timestamp: new Date().toISOString(),
       data,
     };
 
+    await this.publishWithRetry(routingKey, eventPayload);
+  }
+
+  private async publishWithRetry<TPayload>(routingKey: string, payload: TPayload): Promise<void> {
+    if (env.isTest) {
+      return;
+    }
+
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAX_PUBLISH_ATTEMPTS; attempt += 1) {
       try {
-        await publishRabbitMqEvent(routingKey, eventPayload);
+        await publishRabbitMqEvent(routingKey, payload);
         return;
       } catch (err) {
         lastError = err;

@@ -1,4 +1,5 @@
 import type { AuthUserDto } from '../../dtos/auth.dto.js';
+import type { OtpPurpose } from '../../models/otp.model.js';
 
 export interface OtpEmailNotificationPayload {
   userId: string;
@@ -6,7 +7,7 @@ export interface OtpEmailNotificationPayload {
   name: string;
   otp: string;
   expiresAt: string;
-  purpose: 'EMAIL_VERIFICATION';
+  purpose: OtpPurpose;
 }
 
 export interface PasswordResetNotificationPayload {

@@ -1,5 +1,7 @@
-import { index, integer, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { index, integer, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.schema.js';
+
+export const otpPurposeEnum = pgEnum('otp_purpose', ['EMAIL_VERIFICATION', 'PASSWORD_RESET']);
 
 export const emailOtps = pgTable(
   'email_otps',
@@ -8,6 +10,7 @@ export const emailOtps = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: otpPurposeEnum('purpose').default('EMAIL_VERIFICATION').notNull(),
     otpHash: varchar('otp_hash', { length: 255 }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     attempts: integer('attempts').default(0).notNull(),
@@ -19,7 +22,7 @@ export const emailOtps = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    index('email_otps_user_created_idx').on(table.userId, table.createdAt),
+    index('email_otps_user_created_idx').on(table.userId, table.purpose, table.createdAt),
     index('email_otps_expires_at_idx').on(table.expiresAt),
   ],
 );

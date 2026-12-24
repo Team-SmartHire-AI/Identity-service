@@ -9,7 +9,7 @@ const baseValidEnv: NodeJS.ProcessEnv = {
   CORS_ORIGIN: 'https://app.smarthire.example',
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/identity_db',
   RABBITMQ_URL: 'amqp://user:pass@localhost:5672',
-  RABBITMQ_EXCHANGE: 'smarthire.events',
+  RABBITMQ_EXCHANGE: 'smarthire.identity',
 };
 
 describe('parseEnv production JWT validation', () => {

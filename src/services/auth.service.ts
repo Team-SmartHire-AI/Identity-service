@@ -14,6 +14,7 @@ import type {
 } from '../dtos/auth.dto.js';
 import { AppError } from '../errors/app.error.js';
 import { AuthMapper } from '../mappers/auth.mapper.js';
+import type { OtpPurpose } from '../models/otp.model.js';
 import type { User } from '../models/user.model.js';
 import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface.js';
 import type { IPasswordResetTokenRepository } from '../repositories/interfaces/password-reset-token.repository.interface.js';
@@ -59,7 +60,7 @@ export class AuthService implements IAuthService {
 
     const userDto = AuthMapper.toUserDto(createdUser);
 
-    await this.issueAndStoreOtp(createdUser);
+    await this.issueAndStoreOtp(createdUser, 'EMAIL_VERIFICATION');
 
     if (this.authEventPublisher) {
       try {
@@ -196,6 +197,7 @@ export class AuthService implements IAuthService {
   }
 
   public async verifyOtp(input: VerifyOtpRequestDto): Promise<VerifyOtpResponseDto> {
+    const purpose: OtpPurpose = input.purpose ?? 'EMAIL_VERIFICATION';
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
@@ -207,11 +209,11 @@ export class AuthService implements IAuthService {
       throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
-    if (user.status !== 'UNVERIFIED') {
+    if (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED') {
       throw AppError.badRequest(RESPONSE_MESSAGES.ACCOUNT_NOT_PENDING_VERIFICATION);
     }
 
-    const otpRecord = await this.otpRepository.findLatestByUserId(user.id);
+    const otpRecord = await this.otpRepository.findLatestByUserId(user.id, purpose);
     const now = new Date();
 
     if (
@@ -241,17 +243,41 @@ export class AuthService implements IAuthService {
       throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
     }
 
-    const verifiedUser = await this.userRepository.markEmailVerified(user.id);
+    if (purpose === 'PASSWORD_RESET') {
+      const resetToken = generateResetToken();
+      const tokenHash = hashHmacSha256(resetToken, env.passwordResetHmacSecret);
+      const expiresAt = new Date(Date.now() + env.passwordResetTtlSeconds * 1000);
+
+      await this.passwordResetTokenRepository.replaceUserToken({
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      });
+
+      return {
+        user: AuthMapper.toUserDto(user),
+        resetToken,
+      };
+    }
+
+    const verifiedUser = (await this.userRepository.markEmailVerified(user.id)) ?? {
+      ...user,
+      status: 'ACTIVE',
+    };
     return {
-      user: AuthMapper.toUserDto(verifiedUser ?? { ...user, status: 'ACTIVE' }),
+      user: AuthMapper.toUserDto(verifiedUser),
     };
   }
 
   public async resendOtp(input: ResendOtpRequestDto): Promise<void> {
+    const purpose: OtpPurpose = input.purpose ?? 'EMAIL_VERIFICATION';
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
     if (!user) {
+      if (purpose === 'PASSWORD_RESET') {
+        throw AppError.notFound(RESPONSE_MESSAGES.ACCOUNT_NOT_FOUND);
+      }
       return;
     }
 
@@ -259,11 +285,11 @@ export class AuthService implements IAuthService {
       throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
-    if (user.status !== 'UNVERIFIED') {
+    if (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED') {
       throw AppError.badRequest(RESPONSE_MESSAGES.ACCOUNT_NOT_PENDING_VERIFICATION);
     }
 
-    const latestOtp = await this.otpRepository.findLatestByUserId(user.id);
+    const latestOtp = await this.otpRepository.findLatestByUserId(user.id, purpose);
     const now = new Date();
     if (
       latestOtp &&
@@ -272,58 +298,31 @@ export class AuthService implements IAuthService {
       throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
     }
 
-    await this.issueAndStoreOtp(user);
+    await this.issueAndStoreOtp(user, purpose);
   }
 
   public async forgotPassword(input: ForgotPasswordRequestDto): Promise<void> {
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (!user || user.status === 'SUSPENDED') {
-      return;
+    if (!user) {
+      throw AppError.notFound(RESPONSE_MESSAGES.ACCOUNT_NOT_FOUND);
     }
 
-    const latestToken = await this.passwordResetTokenRepository.findLatestByUserId(user.id);
+    if (user.status === 'SUSPENDED') {
+      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
+    }
+
+    const latestOtp = await this.otpRepository.findLatestByUserId(user.id, 'PASSWORD_RESET');
     const now = new Date();
     if (
-      latestToken &&
-      now.getTime() - latestToken.createdAt.getTime() < env.passwordResetCooldownSeconds * 1000
+      latestOtp &&
+      now.getTime() - latestOtp.createdAt.getTime() < env.otpResendCooldownSeconds * 1000
     ) {
-      throw AppError.tooManyRequests(RESPONSE_MESSAGES.PASSWORD_RESET_COOLDOWN);
+      throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
     }
 
-    const resetToken = generateResetToken();
-    const tokenHash = hashHmacSha256(resetToken, env.passwordResetHmacSecret);
-    const expiresAt = new Date(Date.now() + env.passwordResetTtlSeconds * 1000);
-
-    await this.passwordResetTokenRepository.replaceUserToken({
-      userId: user.id,
-      tokenHash,
-      expiresAt,
-    });
-
-    try {
-      await this.passwordResetTokenRepository.deleteExpired(new Date());
-    } catch (err) {
-      logger.warn({ err }, 'Failed to clean up expired password reset token records');
-    }
-
-    if (this.authEventPublisher) {
-      const resetUrl = `${env.frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
-      try {
-        await this.authEventPublisher.publishPasswordResetRequested({
-          userId: user.id,
-          email: user.email,
-          name: user.name,
-          resetToken,
-          resetUrl,
-          expiresAt: expiresAt.toISOString(),
-          purpose: 'PASSWORD_RESET',
-        });
-      } catch (err) {
-        logger.warn({ err, userId: user.id }, LOG_MESSAGES.PASSWORD_RESET_EVENT_PUBLISH_FAILED);
-      }
-    }
+    await this.issueAndStoreOtp(user, 'PASSWORD_RESET');
   }
 
   public async resetPassword(input: ResetPasswordRequestDto): Promise<void> {
@@ -353,6 +352,10 @@ export class AuthService implements IAuthService {
 
     const hashedPassword = await this.passwordHasher.hash(input.newPassword);
     await this.userRepository.updatePassword(user.id, hashedPassword);
+    if (user.status === 'UNVERIFIED') {
+      await this.userRepository.markEmailVerified(user.id);
+    }
+
     await this.refreshTokenRepository.revokeAllForUser(user.id, now);
   }
 
@@ -385,13 +388,14 @@ export class AuthService implements IAuthService {
     };
   }
 
-  private async issueAndStoreOtp(user: User): Promise<void> {
+  private async issueAndStoreOtp(user: User, purpose: OtpPurpose): Promise<void> {
     const otp = generateNumericOtp();
     const otpHash = hashOtp(otp, env.otpHmacSecret);
     const expiresAt = new Date(Date.now() + env.otpTtlSeconds * 1000);
 
     await this.otpRepository.replaceUserOtp({
       userId: user.id,
+      purpose,
       otpHash,
       expiresAt,
     });
@@ -410,7 +414,7 @@ export class AuthService implements IAuthService {
           name: user.name,
           otp,
           expiresAt: expiresAt.toISOString(),
-          purpose: 'EMAIL_VERIFICATION',
+          purpose,
         });
       } catch (err) {
         logger.warn({ err, userId: user.id }, LOG_MESSAGES.OTP_EVENT_PUBLISH_FAILED);

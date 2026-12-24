@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import { emailOtps } from '../../db/schema/index.js';
-import type { CreateOtpInput, OtpRecord } from '../../models/otp.model.js';
+import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.js';
 import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
 
 export class DrizzleOtpRepository implements IOtpRepository {
@@ -16,11 +16,14 @@ export class DrizzleOtpRepository implements IOtpRepository {
     return found ?? null;
   }
 
-  public async findLatestByUserId(userId: string): Promise<OtpRecord | null> {
+  public async findLatestByUserId(
+    userId: string,
+    purpose: OtpPurpose = 'EMAIL_VERIFICATION',
+  ): Promise<OtpRecord | null> {
     const [found] = await this.db
       .select()
       .from(emailOtps)
-      .where(eq(emailOtps.userId, userId))
+      .where(and(eq(emailOtps.userId, userId), eq(emailOtps.purpose, purpose)))
       .orderBy(desc(emailOtps.createdAt), desc(emailOtps.id))
       .limit(1);
     return found ?? null;
@@ -29,6 +32,7 @@ export class DrizzleOtpRepository implements IOtpRepository {
   public async create(item: OtpRecord): Promise<OtpRecord> {
     return this.replaceUserOtp({
       userId: item.userId,
+      purpose: item.purpose,
       otpHash: item.otpHash,
       expiresAt: item.expiresAt,
     });
@@ -40,12 +44,19 @@ export class DrizzleOtpRepository implements IOtpRepository {
       await tx
         .update(emailOtps)
         .set({ consumedAt: now })
-        .where(and(eq(emailOtps.userId, input.userId), isNull(emailOtps.consumedAt)));
+        .where(
+          and(
+            eq(emailOtps.userId, input.userId),
+            eq(emailOtps.purpose, input.purpose),
+            isNull(emailOtps.consumedAt),
+          ),
+        );
 
       const [created] = await tx
         .insert(emailOtps)
         .values({
           userId: input.userId,
+          purpose: input.purpose,
           otpHash: input.otpHash,
           expiresAt: input.expiresAt,
           attempts: 0,

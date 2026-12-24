@@ -272,13 +272,15 @@ describe('AuthService', () => {
     });
   });
 
-  it('publishes password reset event on forgotPassword, prevents enumeration, and resets password once', async () => {
-    const { authService, passwordResetTokenRepository, publishPasswordResetRequested } =
-      createTestAuthService();
+  it('validates email and issues OTP on forgotPassword, verifies OTP for reset token, and logs in on resetPassword', async () => {
+    const { authService, otpRepository, publishOtpEmailRequested } = createTestAuthService();
 
-    // Unknown email succeeds silently without publishing
-    await authService.forgotPassword({ email: 'unknown@example.com' });
-    expect(publishPasswordResetRequested).not.toHaveBeenCalled();
+    // Unknown email fails with 404 NOT_FOUND
+    await expect(
+      authService.forgotPassword({ email: 'unknown@example.com' }),
+    ).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.NOT_FOUND,
+    });
 
     const { user } = await authService.register({
       fullName: 'Jane Doe',
@@ -287,43 +289,54 @@ describe('AuthService', () => {
     });
 
     await authService.forgotPassword({ email: 'JANE@example.com' });
-    expect(publishPasswordResetRequested).toHaveBeenCalledTimes(1);
+    expect(publishOtpEmailRequested).toHaveBeenCalledTimes(2);
 
-    const eventPayload = publishPasswordResetRequested.mock.calls[0]?.[0] as {
+    const forgotOtpPayload = publishOtpEmailRequested.mock.calls[1]?.[0] as {
       email: string;
-      resetToken: string;
-      resetUrl: string;
+      otp: string;
       purpose: string;
     };
-    expect(eventPayload.email).toBe('jane@example.com');
-    expect(eventPayload.purpose).toBe('PASSWORD_RESET');
-    expect(eventPayload.resetUrl).toContain(eventPayload.resetToken);
+    expect(forgotOtpPayload.email).toBe('jane@example.com');
+    expect(forgotOtpPayload.purpose).toBe('PASSWORD_RESET');
+    expect(forgotOtpPayload.otp).toMatch(/^\d{6}$/);
 
     // Cooldown rejects rapid repeat forgot-password requests
     await expect(authService.forgotPassword({ email: 'jane@example.com' })).rejects.toMatchObject({
       statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
     });
 
-    // Advance createdAt past cooldown and verify second request invalidates first token
-    const firstTokenRecord = await passwordResetTokenRepository.findLatestByUserId(user.id);
-    await passwordResetTokenRepository.update(firstTokenRecord!.id, {
-      createdAt: new Date(Date.now() - (env.passwordResetCooldownSeconds + 5) * 1000),
+    // Advance createdAt past cooldown and verify resendOtp(PASSWORD_RESET) invalidates first OTP
+    const firstOtpRecord = await otpRepository.findLatestByUserId(user.id, 'PASSWORD_RESET');
+    await otpRepository.update(firstOtpRecord!.id, {
+      createdAt: new Date(Date.now() - (env.otpResendCooldownSeconds + 5) * 1000),
     });
 
-    await authService.forgotPassword({ email: 'jane@example.com' });
-    expect(publishPasswordResetRequested).toHaveBeenCalledTimes(2);
-    const secondTokenPayload = publishPasswordResetRequested.mock.calls[1]?.[0] as {
-      resetToken: string;
+    await authService.resendOtp({ email: 'jane@example.com', purpose: 'PASSWORD_RESET' });
+    expect(publishOtpEmailRequested).toHaveBeenCalledTimes(3);
+    const secondOtpPayload = publishOtpEmailRequested.mock.calls[2]?.[0] as {
+      otp: string;
     };
 
-    // Stale token fails
-    await expect(
-      authService.resetPassword({ token: eventPayload.resetToken, newPassword: 'NewPassword1' }),
-    ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
+    if (forgotOtpPayload.otp !== secondOtpPayload.otp) {
+      await expect(
+        authService.verifyOtp({
+          email: 'jane@example.com',
+          otp: forgotOtpPayload.otp,
+          purpose: 'PASSWORD_RESET',
+        }),
+      ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
+    }
 
-    // Latest token updates password and invalidates itself
+    const otpVerifyResult = await authService.verifyOtp({
+      email: 'jane@example.com',
+      otp: secondOtpPayload.otp,
+      purpose: 'PASSWORD_RESET',
+    });
+    expect(otpVerifyResult.resetToken).toBeTruthy();
+
+    // Reset password updates credentials and invalidates prior sessions
     await authService.resetPassword({
-      token: secondTokenPayload.resetToken,
+      token: otpVerifyResult.resetToken!,
       newPassword: 'NewPassword1',
     });
 
@@ -340,7 +353,7 @@ describe('AuthService', () => {
     // Token reuse fails
     await expect(
       authService.resetPassword({
-        token: secondTokenPayload.resetToken,
+        token: otpVerifyResult.resetToken!,
         newPassword: 'AnotherPassword1',
       }),
     ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
