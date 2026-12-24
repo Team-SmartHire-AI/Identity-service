@@ -11,6 +11,7 @@ import type {
   VerifyOtpRequestDto,
 } from '../dtos/auth.dto.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
+import type { IAuthController } from './interfaces/auth.controller.interface.js';
 import { sendSuccess } from '../utils/api-response.js';
 import { extractCookieValue } from '../utils/request.util.js';
 
@@ -27,7 +28,7 @@ function extractBearerToken(authorizationHeader: string | undefined): string | n
   return token;
 }
 
-export class AuthController {
+export class AuthController implements IAuthController {
   constructor(private readonly authService: IAuthService) {}
 
   public readonly register = async (req: Request, res: Response): Promise<void> => {

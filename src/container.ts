@@ -1,6 +1,8 @@
 import { env } from './config/env.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { HealthController } from './controllers/health.controller.js';
+import type { IAuthController } from './controllers/interfaces/auth.controller.interface.js';
+import type { IHealthController } from './controllers/interfaces/health.controller.interface.js';
 import { db } from './db/index.js';
 import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository.js';
 import { DrizzlePasswordResetTokenRepository } from './repositories/implementations/drizzle-password-reset-token.repository.js';
@@ -23,7 +25,7 @@ import { HmacTokenService } from './services/token.service.js';
 
 export interface AppContainer {
   healthService: IHealthService;
-  healthController: HealthController;
+  healthController: IHealthController;
   userRepository: IUserRepository;
   otpRepository: IOtpRepository;
   passwordResetTokenRepository: IPasswordResetTokenRepository;
@@ -32,7 +34,7 @@ export interface AppContainer {
   tokenService: ITokenService;
   authEventPublisher: IAuthEventPublisher;
   authService: IAuthService;
-  authController: AuthController;
+  authController: IAuthController;
 }
 
 export type ContainerOverrides = Partial<AppContainer>;

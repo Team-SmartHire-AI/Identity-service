@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { API_ROUTES } from '../constants/index.js';
-import type { AuthController } from '../controllers/auth.controller.js';
+import type { IAuthController } from '../controllers/interfaces/auth.controller.interface.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
   forgotPasswordBodySchema,
@@ -12,7 +12,7 @@ import {
   verifyOtpBodySchema,
 } from '../validators/auth.validator.js';
 
-export function createAuthRouter(authController: AuthController): Router {
+export function createAuthRouter(authController: IAuthController): Router {
   const router = Router();
 
   router.post(
