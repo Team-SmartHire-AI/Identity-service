@@ -55,3 +55,7 @@ export interface ResetPasswordRequestDto {
   token: string;
   newPassword: string;
 }
+
+export interface LogoutRequestDto {
+  allSessions?: boolean;
+}

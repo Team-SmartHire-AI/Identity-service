@@ -10,9 +10,17 @@ import type {
   VerifyOtpResponseDto,
 } from '../../dtos/auth.dto.js';
 
+export interface LogoutParams {
+  refreshToken: string | null;
+  accessToken?: string | null;
+  allSessions?: boolean;
+}
+
 export interface IAuthService {
   register(input: RegisterRequestDto): Promise<RegisterResponseDto>;
   login(input: LoginRequestDto): Promise<AuthLoginResult>;
+  refreshToken(refreshToken: string | null): Promise<AuthLoginResult>;
+  logout(params: LogoutParams): Promise<void>;
   verifyOtp(input: VerifyOtpRequestDto): Promise<VerifyOtpResponseDto>;
   resendOtp(input: ResendOtpRequestDto): Promise<void>;
   forgotPassword(input: ForgotPasswordRequestDto): Promise<void>;

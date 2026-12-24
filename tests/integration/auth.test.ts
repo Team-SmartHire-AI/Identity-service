@@ -17,10 +17,13 @@ import {
 import { createContainer } from '../../src/container.js';
 import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
 import { InMemoryPasswordResetTokenRepository } from '../../src/repositories/implementations/in-memory-password-reset-token.repository.js';
+import { InMemoryRefreshTokenRepository } from '../../src/repositories/implementations/in-memory-refresh-token.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 
 const REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_REGISTER}`;
 const LOGIN_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_LOGIN}`;
+const REFRESH_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_REFRESH}`;
+const LOGOUT_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_LOGOUT}`;
 const VERIFY_OTP_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_VERIFY_OTP}`;
 const RESEND_OTP_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RESEND_OTP}`;
 const FORGOT_PASSWORD_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_FORGOT_PASSWORD}`;
@@ -31,17 +34,20 @@ test.describe('Authentication API (/api/v1/auth)', () => {
   let apiContext: APIRequestContext;
   let otpRepository: InMemoryOtpRepository;
   let passwordResetTokenRepository: InMemoryPasswordResetTokenRepository;
+  let refreshTokenRepository: InMemoryRefreshTokenRepository;
   const publishedOtpEvents: Array<{ email: string; otp: string }> = [];
   const publishedResetEvents: Array<{ email: string; resetToken: string }> = [];
 
   test.beforeAll(async () => {
     otpRepository = new InMemoryOtpRepository();
     passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
+    refreshTokenRepository = new InMemoryRefreshTokenRepository();
     const app = createApp(
       createContainer({
         userRepository: new InMemoryUserRepository(),
         otpRepository,
         passwordResetTokenRepository,
+        refreshTokenRepository,
         authEventPublisher: {
           publishUserRegistered: async () => {},
           publishOtpEmailRequested: async (payload) => {
@@ -246,5 +252,35 @@ test.describe('Authentication API (/api/v1/auth)', () => {
       data: { email, password: 'NewPassword1' },
     });
     expect(loginNewRes.status()).toBe(HTTP_STATUS.OK);
+
+    const setCookieHeader = loginNewRes.headers()['set-cookie'];
+    const tokenMatch = setCookieHeader?.match(/refreshToken=([^;]+)/);
+    expect(tokenMatch?.[1]).toBeTruthy();
+    const initialCookie = `refreshToken=${tokenMatch![1]}`;
+
+    // Refresh rotates token cleanly
+    const refreshRes = await apiContext.post(REFRESH_PATH, {
+      headers: { Cookie: initialCookie },
+    });
+    expect(refreshRes.status()).toBe(HTTP_STATUS.OK);
+    const rotatedMatch = refreshRes.headers()['set-cookie']?.match(/refreshToken=([^;]+)/);
+    expect(rotatedMatch?.[1]).toBeTruthy();
+    const rotatedCookie = `refreshToken=${rotatedMatch![1]}`;
+
+    // Logout revokes the active refresh token and clears the cookie
+    const logoutRes = await apiContext.post(LOGOUT_PATH, {
+      headers: { Cookie: rotatedCookie },
+    });
+    const logoutBody = (await logoutRes.json()) as { success: boolean; message: string };
+    expect(logoutRes.status()).toBe(HTTP_STATUS.OK);
+    expect(logoutBody.success).toBe(true);
+    expect(logoutBody.message).toBe(RESPONSE_MESSAGES.LOGOUT_SUCCESS);
+    expect(logoutRes.headers()['set-cookie']).toContain('refreshToken=;');
+
+    // Reusing the revoked refresh token after logout is rejected with 401
+    const replayAfterLogoutRes = await apiContext.post(REFRESH_PATH, {
+      headers: { Cookie: rotatedCookie },
+    });
+    expect(replayAfterLogoutRes.status()).toBe(HTTP_STATUS.UNAUTHORIZED);
   });
 });

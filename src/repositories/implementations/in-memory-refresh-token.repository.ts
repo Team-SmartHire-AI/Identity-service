@@ -1,0 +1,96 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  CreateRefreshTokenInput,
+  RefreshTokenRecord,
+} from '../../models/refresh-token.model.js';
+import type { IRefreshTokenRepository } from '../interfaces/refresh-token.repository.interface.js';
+import { BaseInMemoryRepository } from './base-in-memory.repository.js';
+
+export class InMemoryRefreshTokenRepository
+  extends BaseInMemoryRepository<RefreshTokenRecord, string>
+  implements IRefreshTokenRepository
+{
+  constructor(initialData: readonly RefreshTokenRecord[] = []) {
+    super(initialData);
+  }
+
+  protected override clone(item: RefreshTokenRecord): RefreshTokenRecord {
+    return {
+      ...item,
+      expiresAt: new Date(item.expiresAt),
+      revokedAt: item.revokedAt ? new Date(item.revokedAt) : null,
+      createdAt: new Date(item.createdAt),
+      updatedAt: new Date(item.updatedAt),
+    };
+  }
+
+  public async createToken(input: CreateRefreshTokenInput): Promise<RefreshTokenRecord> {
+    const now = new Date();
+    const record: RefreshTokenRecord = {
+      id: randomUUID(),
+      userId: input.userId,
+      tokenHash: input.tokenHash,
+      expiresAt: new Date(input.expiresAt),
+      revokedAt: null,
+      replacedByTokenHash: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    return this.create(record);
+  }
+
+  public async findByTokenHash(tokenHash: string): Promise<RefreshTokenRecord | null> {
+    const allTokens = await this.findAll();
+    return allTokens.find((record) => record.tokenHash === tokenHash) ?? null;
+  }
+
+  public async revokeByTokenHash(
+    tokenHash: string,
+    revokedAt: Date,
+    replacedByTokenHash: string | null = null,
+  ): Promise<boolean> {
+    const existing = await this.findByTokenHash(tokenHash);
+    if (!existing || existing.revokedAt !== null) {
+      return false;
+    }
+
+    const updated = await this.update(existing.id, {
+      revokedAt: new Date(revokedAt),
+      replacedByTokenHash,
+      updatedAt: new Date(),
+    });
+    return updated !== null;
+  }
+
+  public async revokeAllForUser(userId: string, revokedAt: Date): Promise<number> {
+    const allTokens = await this.findAll();
+    let revokedCount = 0;
+    for (const record of allTokens) {
+      if (record.userId === userId && record.revokedAt === null) {
+        const updated = await this.update(record.id, {
+          revokedAt: new Date(revokedAt),
+          updatedAt: new Date(),
+        });
+        if (updated) {
+          revokedCount += 1;
+        }
+      }
+    }
+    return revokedCount;
+  }
+
+  public async deleteExpired(referenceDate: Date): Promise<number> {
+    const allTokens = await this.findAll();
+    let deletedCount = 0;
+    for (const record of allTokens) {
+      if (record.expiresAt.getTime() <= referenceDate.getTime()) {
+        const deleted = await this.delete(record.id);
+        if (deleted) {
+          deletedCount += 1;
+        }
+      }
+    }
+    return deletedCount;
+  }
+}

@@ -52,3 +52,10 @@ export const resetPasswordBodySchema = z.object({
     .regex(PASSWORD_STRENGTH_PATTERN, VALIDATION_MESSAGES.PASSWORD_STRENGTH)
     .max(128),
 });
+
+export const logoutBodySchema = z
+  .object({
+    allSessions: z.boolean().optional().default(false),
+  })
+  .optional()
+  .default({ allSessions: false });

@@ -17,6 +17,7 @@ import { AuthMapper } from '../mappers/auth.mapper.js';
 import type { User } from '../models/user.model.js';
 import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface.js';
 import type { IPasswordResetTokenRepository } from '../repositories/interfaces/password-reset-token.repository.interface.js';
+import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.js';
 import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
 import {
   generateNumericOtp,
@@ -26,7 +27,7 @@ import {
   verifyOtpHmac,
 } from '../utils/otp.util.js';
 import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.interface.js';
-import type { IAuthService } from './interfaces/auth.service.interface.js';
+import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface.js';
 import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
 import type { ITokenService } from './interfaces/token.service.interface.js';
 
@@ -35,6 +36,7 @@ export class AuthService implements IAuthService {
     private readonly userRepository: IUserRepository,
     private readonly otpRepository: IOtpRepository,
     private readonly passwordResetTokenRepository: IPasswordResetTokenRepository,
+    private readonly refreshTokenRepository: IRefreshTokenRepository,
     private readonly passwordHasher: IPasswordHasher,
     private readonly tokenService: ITokenService,
     private readonly authEventPublisher?: IAuthEventPublisher,
@@ -87,18 +89,110 @@ export class AuthService implements IAuthService {
       throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
+    return this.createAuthenticatedSession(user);
+  }
+
+  public async refreshToken(rawRefreshToken: string | null): Promise<AuthLoginResult> {
+    if (!rawRefreshToken) {
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    const verifiedPayload = this.tokenService.verifyRefreshToken(rawRefreshToken);
+    if (!verifiedPayload) {
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    const tokenHash = this.tokenService.hashRefreshToken(rawRefreshToken);
+    const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
+    const now = new Date();
+
+    if (!storedToken) {
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    // Revoked token reuse indicates replay or session compromise; revoke all active user sessions
+    if (storedToken.revokedAt !== null) {
+      await this.refreshTokenRepository.revokeAllForUser(storedToken.userId, now);
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    if (storedToken.expiresAt.getTime() <= now.getTime()) {
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    const user = await this.userRepository.findById(storedToken.userId);
+    if (!user) {
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    if (user.status === 'SUSPENDED') {
+      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
+      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
+    }
+
     const userDto = AuthMapper.toUserDto(user);
     const accessToken = this.tokenService.signAccessToken(userDto.id, userDto.email);
-    const refreshToken = this.tokenService.signRefreshToken(userDto.id, userDto.email);
+    const nextRefreshToken = this.tokenService.signRefreshToken(userDto.id, userDto.email);
+    const nextTokenHash = this.tokenService.hashRefreshToken(nextRefreshToken);
+    const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
+
+    const revoked = await this.refreshTokenRepository.revokeByTokenHash(
+      tokenHash,
+      now,
+      nextTokenHash,
+    );
+    if (!revoked) {
+      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
+    await this.refreshTokenRepository.createToken({
+      userId: user.id,
+      tokenHash: nextTokenHash,
+      expiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
+    });
 
     return {
       response: {
         user: userDto,
         accessToken,
       },
-      refreshToken,
-      refreshTokenMaxAgeMs: this.tokenService.getRefreshTokenMaxAgeMs(),
+      refreshToken: nextRefreshToken,
+      refreshTokenMaxAgeMs,
     };
+  }
+
+  public async logout(params: LogoutParams): Promise<void> {
+    const now = new Date();
+    const { refreshToken, accessToken, allSessions = false } = params;
+
+    if (allSessions) {
+      let userId: string | null = null;
+
+      if (refreshToken) {
+        const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
+        const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
+        if (storedToken) {
+          userId = storedToken.userId;
+        } else {
+          userId = this.tokenService.verifyRefreshToken(refreshToken)?.sub ?? null;
+        }
+      }
+
+      if (!userId && accessToken) {
+        userId = this.tokenService.verifyAccessToken(accessToken)?.sub ?? null;
+      }
+
+      if (userId) {
+        await this.refreshTokenRepository.revokeAllForUser(userId, now);
+      }
+      return;
+    }
+
+    if (refreshToken) {
+      const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
+      await this.refreshTokenRepository.revokeByTokenHash(tokenHash, now);
+    }
   }
 
   public async verifyOtp(input: VerifyOtpRequestDto): Promise<VerifyOtpResponseDto> {
@@ -259,6 +353,36 @@ export class AuthService implements IAuthService {
 
     const hashedPassword = await this.passwordHasher.hash(input.newPassword);
     await this.userRepository.updatePassword(user.id, hashedPassword);
+    await this.refreshTokenRepository.revokeAllForUser(user.id, now);
+  }
+
+  private async createAuthenticatedSession(user: User): Promise<AuthLoginResult> {
+    const userDto = AuthMapper.toUserDto(user);
+    const accessToken = this.tokenService.signAccessToken(userDto.id, userDto.email);
+    const refreshToken = this.tokenService.signRefreshToken(userDto.id, userDto.email);
+    const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
+    const now = new Date();
+
+    await this.refreshTokenRepository.createToken({
+      userId: user.id,
+      tokenHash: this.tokenService.hashRefreshToken(refreshToken),
+      expiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
+    });
+
+    try {
+      await this.refreshTokenRepository.deleteExpired(now);
+    } catch (err) {
+      logger.warn({ err }, 'Failed to clean up expired refresh token records');
+    }
+
+    return {
+      response: {
+        user: userDto,
+        accessToken,
+      },
+      refreshToken,
+      refreshTokenMaxAgeMs,
+    };
   }
 
   private async issueAndStoreOtp(user: User): Promise<void> {

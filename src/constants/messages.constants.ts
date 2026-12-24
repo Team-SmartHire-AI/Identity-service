@@ -2,6 +2,8 @@ export const RESPONSE_MESSAGES = {
   HEALTH_OK: 'Service is healthy',
   REGISTER_SUCCESS: 'Account created successfully',
   LOGIN_SUCCESS: 'Signed in successfully',
+  REFRESH_SUCCESS: 'Access token refreshed successfully',
+  LOGOUT_SUCCESS: 'Logged out successfully',
   OTP_VERIFIED_SUCCESS: 'Email verified successfully',
   OTP_RESEND_SUCCESS: 'If an unverified account exists, a verification code has been sent',
   FORGOT_PASSWORD_SUCCESS:
@@ -11,6 +13,7 @@ export const RESPONSE_MESSAGES = {
   VALIDATION_FAILED: 'Validation failed',
   INVALID_JSON: 'Malformed JSON in request body',
   INVALID_CREDENTIALS: 'Invalid email or password',
+  INVALID_REFRESH_TOKEN: 'Invalid, expired, or revoked refresh token',
   OTP_INVALID_OR_EXPIRED: 'Invalid or expired verification code',
   OTP_MAX_ATTEMPTS_EXCEEDED:
     'Maximum verification attempts exceeded. Please request a new verification code',

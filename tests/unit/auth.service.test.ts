@@ -4,6 +4,7 @@ import { HTTP_STATUS } from '../../src/constants/index.js';
 import { AppError } from '../../src/errors/app.error.js';
 import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
 import { InMemoryPasswordResetTokenRepository } from '../../src/repositories/implementations/in-memory-password-reset-token.repository.js';
+import { InMemoryRefreshTokenRepository } from '../../src/repositories/implementations/in-memory-refresh-token.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 import { AuthService } from '../../src/services/auth.service.js';
 import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface.js';
@@ -18,6 +19,7 @@ function createTestAuthService(
   const userRepository = new InMemoryUserRepository();
   const otpRepository = new InMemoryOtpRepository();
   const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
+  const refreshTokenRepository = new InMemoryRefreshTokenRepository();
   const passwordHasher = new ScryptPasswordHasher();
   const tokenService = new HmacTokenService({
     accessSecret: 'test_access_secret_key_123456',
@@ -35,11 +37,14 @@ function createTestAuthService(
     userRepository,
     otpRepository,
     passwordResetTokenRepository,
+    refreshTokenRepository,
     passwordHasher,
+    tokenService,
     authService: new AuthService(
       userRepository,
       otpRepository,
       passwordResetTokenRepository,
+      refreshTokenRepository,
       passwordHasher,
       tokenService,
       publisher,
@@ -339,5 +344,66 @@ describe('AuthService', () => {
         newPassword: 'AnotherPassword1',
       }),
     ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
+  });
+
+  it('rotates refresh tokens on refresh and invalidates tokens on logout and reuse', async () => {
+    const { authService, refreshTokenRepository, tokenService } = createTestAuthService();
+
+    await authService.register({
+      fullName: 'Jane Doe',
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+
+    const firstLogin = await authService.login({
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+    const secondLogin = await authService.login({
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+
+    const rotated = await authService.refreshToken(firstLogin.refreshToken);
+    expect(rotated.refreshToken).not.toBe(firstLogin.refreshToken);
+    expect(rotated.response.accessToken.split('.')).toHaveLength(3);
+
+    // Reusing an already-rotated token triggers replay detection and revokes all user sessions
+    await expect(authService.refreshToken(firstLogin.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+    await expect(authService.refreshToken(rotated.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+    await expect(authService.refreshToken(secondLogin.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+
+    // Fresh login + logout invalidates the active session token
+    const freshLogin = await authService.login({
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+    await authService.logout({ refreshToken: freshLogin.refreshToken });
+
+    const storedAfterLogout = await refreshTokenRepository.findByTokenHash(
+      tokenService.hashRefreshToken(freshLogin.refreshToken),
+    );
+    expect(storedAfterLogout?.revokedAt).toBeInstanceOf(Date);
+    await expect(authService.refreshToken(freshLogin.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+
+    // Logout with allSessions revokes multiple active sessions at once
+    const sessionA = await authService.login({ email: 'jane@example.com', password: 'Password1' });
+    const sessionB = await authService.login({ email: 'jane@example.com', password: 'Password1' });
+    await authService.logout({ refreshToken: sessionA.refreshToken, allSessions: true });
+
+    await expect(authService.refreshToken(sessionA.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+    await expect(authService.refreshToken(sessionB.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
   });
 });

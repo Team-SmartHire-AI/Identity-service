@@ -5,6 +5,7 @@ import { validate } from '../middlewares/validate.middleware.js';
 import {
   forgotPasswordBodySchema,
   loginBodySchema,
+  logoutBodySchema,
   registerBodySchema,
   resendOtpBodySchema,
   resetPasswordBodySchema,
@@ -21,6 +22,10 @@ export function createAuthRouter(authController: AuthController): Router {
   );
 
   router.post(API_ROUTES.AUTH_LOGIN, validate({ body: loginBodySchema }), authController.login);
+
+  router.post(API_ROUTES.AUTH_REFRESH, authController.refresh);
+
+  router.post(API_ROUTES.AUTH_LOGOUT, validate({ body: logoutBodySchema }), authController.logout);
 
   router.post(
     API_ROUTES.AUTH_VERIFY_OTP,

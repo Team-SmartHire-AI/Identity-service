@@ -9,4 +9,6 @@ export const API_ROUTES = {
   AUTH_RESEND_OTP: '/resend-otp',
   AUTH_FORGOT_PASSWORD: '/forgot-password',
   AUTH_RESET_PASSWORD: '/reset-password',
+  AUTH_REFRESH: '/refresh',
+  AUTH_LOGOUT: '/logout',
 } as const;
