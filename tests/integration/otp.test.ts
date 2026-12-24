@@ -55,10 +55,11 @@ async function withTestServer(
 
 test.describe('Email OTP Verification API (/api/v1/auth)', () => {
   test('registers recruiter, verifies OTP via HTTP, and prevents OTP reuse', async () => {
-    const otpRepository = new InMemoryOtpRepository();
+    const userRepository = new InMemoryUserRepository();
+    const otpRepository = new InMemoryOtpRepository(userRepository);
     const app = createApp(
       createContainer({
-        userRepository: new InMemoryUserRepository(),
+        userRepository,
         otpRepository,
       }),
     );

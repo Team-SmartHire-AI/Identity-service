@@ -1,11 +1,12 @@
 import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
-import { otps } from '../../db/schema/index.js';
+import { otps, users } from '../../db/schema/index.js';
 import type { CreateOtpInput, OtpRecord } from '../../models/otp.model.js';
+import type { User } from '../../models/user.model.js';
 import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
 
 export class DrizzleOtpRepository implements IOtpRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database) { }
 
   public async findLatestByUserId(userId: string): Promise<OtpRecord | null> {
     const [found] = await this.db
@@ -72,6 +73,47 @@ export class DrizzleOtpRepository implements IOtpRepository {
       .returning();
 
     return consumed ?? null;
+  }
+
+  public async consumeAndVerifyUser(
+    otpId: string,
+    userId: string,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<User | null> {
+    return this.db.transaction(async (tx) => {
+      const [consumed] = await tx
+        .update(otps)
+        .set({
+          consumedAt: now,
+        })
+        .where(
+          and(
+            eq(otps.id, otpId),
+            eq(otps.userId, userId),
+            isNull(otps.consumedAt),
+            gt(otps.expiresAt, now),
+            lt(otps.attempts, maxAttempts),
+          ),
+        )
+        .returning();
+
+      if (!consumed) {
+        return null;
+      }
+
+      const [verifiedUser] = await tx
+        .update(users)
+        .set({ status: 'ACTIVE' })
+        .where(and(eq(users.id, userId), eq(users.status, 'UNVERIFIED')))
+        .returning();
+
+      if (!verifiedUser) {
+        throw new Error('Failed to activate user account during OTP verification');
+      }
+
+      return verifiedUser;
+    });
   }
 
   public async deleteExpired(now: Date): Promise<number> {

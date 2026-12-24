@@ -23,12 +23,14 @@ const LOGIN_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_RO
 test.describe('Authentication API (/api/v1/auth)', () => {
   let server: Server;
   let apiContext: APIRequestContext;
+  let userRepository: InMemoryUserRepository;
 
   test.beforeAll(async () => {
+    userRepository = new InMemoryUserRepository();
     const app = createApp(
       createContainer({
-        userRepository: new InMemoryUserRepository(),
-        otpRepository: new InMemoryOtpRepository(),
+        userRepository,
+        otpRepository: new InMemoryOtpRepository(userRepository),
       }),
     );
     await new Promise<void>((resolve) => {
@@ -52,7 +54,7 @@ test.describe('Authentication API (/api/v1/auth)', () => {
       data: {
         fullName: 'Jane Candidate',
         email: 'Jane.Candidate@Example.com',
-        password: 'Password1',
+        password: 'Password@1',
         role: 'candidate',
       },
     });
@@ -76,7 +78,7 @@ test.describe('Authentication API (/api/v1/auth)', () => {
       data: {
         fullName: 'Jane Duplicate',
         email: 'jane.candidate@example.com',
-        password: 'Password1',
+        password: 'Password@1',
       },
     });
     const duplicateBody = (await duplicateRes.json()) as {
@@ -88,10 +90,20 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     expect(duplicateBody.success).toBe(false);
     expect(duplicateBody.error.code).toBe(ERROR_CODES.CONFLICT);
 
+    const unverifiedLoginRes = await apiContext.post(LOGIN_PATH, {
+      data: {
+        email: 'jane.candidate@example.com',
+        password: 'Password@1',
+      },
+    });
+    expect(unverifiedLoginRes.status()).toBe(HTTP_STATUS.FORBIDDEN);
+
+    await userRepository.markEmailVerified(registerBody.data.user['id'] as string);
+
     const loginRes = await apiContext.post(LOGIN_PATH, {
       data: {
         email: 'jane.candidate@example.com',
-        password: 'Password1',
+        password: 'Password@1',
       },
     });
     const loginBody = (await loginRes.json()) as {
@@ -136,11 +148,11 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     expect(body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
   });
 
-  test('returns 400 VALIDATION_ERROR when login password fails registration strength policy', async () => {
+  test('returns 400 VALIDATION_ERROR when login password exceeds max length', async () => {
     const res = await apiContext.post(LOGIN_PATH, {
       data: {
         email: 'jane.candidate@example.com',
-        password: 'short',
+        password: 'ThisPasswordIsDefinitelyLongerThan20Chars',
       },
     });
     const body = (await res.json()) as {

@@ -11,7 +11,7 @@ import { hashOtp } from '../../src/utils/otp.util.js';
 
 function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
   const userRepository = new InMemoryUserRepository();
-  const otpRepository = new InMemoryOtpRepository();
+  const otpRepository = new InMemoryOtpRepository(userRepository);
   const passwordHasher = new ScryptPasswordHasher();
   const tokenService = new HmacTokenService({
     accessSecret: 'test_access_secret_key_123456',
@@ -21,7 +21,7 @@ function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
   });
 
   const publisher: IAuthEventPublisher = {
-    publishUserRegistered: vi.fn().mockImplementation(async () => {
+    publishOtpRequested: vi.fn().mockImplementation(async () => {
       if (options.failEventPublish) {
         throw new Error('RabbitMQ publish failed');
       }
@@ -30,10 +30,10 @@ function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
 
   const authService = new AuthService(
     userRepository,
+    otpRepository,
     passwordHasher,
     tokenService,
     publisher,
-    otpRepository,
   );
 
   return {
@@ -266,5 +266,32 @@ describe('AuthService Email OTP Verification', () => {
     expect(registered.user.email).toBe('new@acmecorp.com');
     const expiredStillPresent = await otpRepository.findLatestByUserId(otherUser.id);
     expect(expiredStillPresent).toBeNull();
+  });
+
+  it('rolls back OTP consumption if user activation fails', async () => {
+    const { authService, otpRepository, userRepository } = createOtpTestContext();
+    const registered = await authService.registerRecruiter({
+      companyName: 'Acme Corp',
+      email: 'rollback@acmecorp.com',
+      password: 'Password@123',
+    });
+
+    const otpRecord = await otpRepository.replaceUserOtp({
+      userId: registered.user.id,
+      otpHash: hashOtp('654321', env.otpHmacSecret),
+      expiresAt: new Date(Date.now() + 300_000),
+    });
+
+    vi.spyOn(userRepository, 'markEmailVerified').mockRejectedValueOnce(
+      new Error('DB activation error'),
+    );
+
+    await expect(
+      authService.verifyOtp({ email: 'rollback@acmecorp.com', otp: '654321' }),
+    ).rejects.toThrow('DB activation error');
+
+    const latestOtp = await otpRepository.findLatestByUserId(registered.user.id);
+    expect(latestOtp?.id).toBe(otpRecord.id);
+    expect(latestOtp?.consumedAt).toBeNull();
   });
 });

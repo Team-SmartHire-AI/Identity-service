@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { VALIDATION_MESSAGES } from '../constants/index.js';
 
-const PASSWORD_STRENGTH_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
-
 const PERSONAL_EMAIL_DOMAINS = new Set([
   'gmail.com',
   'googlemail.com',
@@ -40,8 +38,10 @@ export const registerBodySchema = z.object({
   email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
   password: z
     .string({ error: VALIDATION_MESSAGES.PASSWORD_REQUIRED })
-    .regex(PASSWORD_STRENGTH_PATTERN, VALIDATION_MESSAGES.PASSWORD_STRENGTH)
-    .max(128),
+    .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH)
+    .max(20, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH)
+    .regex(/\d/, VALIDATION_MESSAGES.PASSWORD_NUMBER_REQUIRED)
+    .regex(/[^A-Za-z0-9]/, VALIDATION_MESSAGES.PASSWORD_SPECIAL_REQUIRED),
   role: z.enum(['candidate']).optional().default('candidate'),
 });
 
@@ -49,8 +49,7 @@ export const loginBodySchema = z.object({
   email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
   password: z
     .string({ error: VALIDATION_MESSAGES.PASSWORD_REQUIRED })
-    .regex(PASSWORD_STRENGTH_PATTERN, VALIDATION_MESSAGES.PASSWORD_STRENGTH)
-    .max(128),
+    .max(20, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH),
 });
 
 export const recruiterRegisterBodySchema = z.object({

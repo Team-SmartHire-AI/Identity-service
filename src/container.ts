@@ -51,10 +51,10 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
     overrides.authService ??
     new AuthService(
       userRepository,
+      otpRepository,
       passwordHasher,
       tokenService,
       authEventPublisher,
-      otpRepository,
     );
   const authController = overrides.authController ?? new AuthController(authService);
 

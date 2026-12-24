@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HTTP_STATUS } from '../../src/constants/index.js';
 import { AppError } from '../../src/errors/app.error.js';
+import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
 import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
 import { AuthService } from '../../src/services/auth.service.js';
 import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface.js';
 import { ScryptPasswordHasher } from '../../src/services/password-hasher.service.js';
 import { HmacTokenService } from '../../src/services/token.service.js';
 
-function createTestAuthService(publishUserRegistered = vi.fn().mockResolvedValue(undefined)) {
+function createTestAuthService(publishOtpRequested = vi.fn().mockResolvedValue(undefined)) {
   const userRepository = new InMemoryUserRepository();
+  const otpRepository = new InMemoryOtpRepository(userRepository);
   const passwordHasher = new ScryptPasswordHasher();
   const tokenService = new HmacTokenService({
     accessSecret: 'test_access_secret_key_123456',
@@ -16,19 +18,26 @@ function createTestAuthService(publishUserRegistered = vi.fn().mockResolvedValue
     accessTtlSeconds: 900,
     refreshTtlSeconds: 604800,
   });
-  const publisher: IAuthEventPublisher = { publishUserRegistered };
+  const publisher: IAuthEventPublisher = { publishOtpRequested };
 
   return {
     userRepository,
+    otpRepository,
     passwordHasher,
-    authService: new AuthService(userRepository, passwordHasher, tokenService, publisher),
-    publishUserRegistered,
+    authService: new AuthService(
+      userRepository,
+      otpRepository,
+      passwordHasher,
+      tokenService,
+      publisher,
+    ),
+    publishOtpRequested,
   };
 }
 
 describe('AuthService', () => {
-  it('registers a new candidate, hashes the password, publishes an event, and omits password from DTO', async () => {
-    const { authService, userRepository, publishUserRegistered } = createTestAuthService();
+  it('registers a new candidate, hashes the password, publishes an OTP event, and omits password from DTO', async () => {
+    const { authService, userRepository, publishOtpRequested } = createTestAuthService();
 
     const result = await authService.register({
       fullName: '  Jane Doe ',
@@ -41,7 +50,14 @@ describe('AuthService', () => {
     expect(result.user.email).toBe('jane@example.com');
     expect(result.user.status).toBe('UNVERIFIED');
     expect(result.user).not.toHaveProperty('password');
-    expect(publishUserRegistered).toHaveBeenCalledWith(result.user);
+    expect(publishOtpRequested).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+        otp: expect.stringMatching(/^\d{6}$/),
+      }),
+    );
 
     const persisted = await userRepository.findByEmail('jane@example.com');
     expect(persisted).not.toBeNull();
@@ -68,14 +84,25 @@ describe('AuthService', () => {
     });
   });
 
-  it('logs in a registered user and issues access and refresh tokens', async () => {
-    const { authService } = createTestAuthService();
+  it('rejects UNVERIFIED accounts on login with 403 FORBIDDEN and allows login after verification', async () => {
+    const { authService, userRepository } = createTestAuthService();
 
-    await authService.register({
+    const registered = await authService.register({
       fullName: 'Jane Doe',
       email: 'jane@example.com',
       password: 'Password1',
     });
+
+    await expect(
+      authService.login({
+        email: 'JANE@example.com',
+        password: 'Password1',
+      }),
+    ).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.FORBIDDEN,
+    });
+
+    await userRepository.markEmailVerified(registered.user.id);
 
     const loginResult = await authService.login({
       email: 'JANE@example.com',
@@ -83,19 +110,21 @@ describe('AuthService', () => {
     });
 
     expect(loginResult.response.user.email).toBe('jane@example.com');
+    expect(loginResult.response.user.status).toBe('ACTIVE');
     expect(loginResult.response.accessToken.split('.')).toHaveLength(3);
     expect(loginResult.refreshToken.split('.')).toHaveLength(3);
     expect(loginResult.refreshTokenMaxAgeMs).toBe(604800 * 1000);
   });
 
   it('rejects invalid credentials with 401 UNAUTHORIZED', async () => {
-    const { authService } = createTestAuthService();
+    const { authService, userRepository } = createTestAuthService();
 
-    await authService.register({
+    const registered = await authService.register({
       fullName: 'Jane Doe',
       email: 'jane@example.com',
       password: 'Password1',
     });
+    await userRepository.markEmailVerified(registered.user.id);
 
     await expect(
       authService.login({
@@ -134,8 +163,8 @@ describe('AuthService', () => {
     });
   });
 
-  it('registers a recruiter with RECRUITER role, UNVERIFIED status, hashed password, and publishes event', async () => {
-    const { authService, userRepository, passwordHasher, publishUserRegistered } =
+  it('registers a recruiter with RECRUITER role, UNVERIFIED status, hashed password, and publishes OTP event', async () => {
+    const { authService, userRepository, passwordHasher, publishOtpRequested } =
       createTestAuthService();
 
     const result = await authService.registerRecruiter({
@@ -151,7 +180,14 @@ describe('AuthService', () => {
       status: 'UNVERIFIED',
     });
     expect(result.user).not.toHaveProperty('password');
-    expect(publishUserRegistered).toHaveBeenCalledWith(result.user);
+    expect(publishOtpRequested).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+        otp: expect.stringMatching(/^\d{6}$/),
+      }),
+    );
 
     const persisted = await userRepository.findByEmail('hr@acmecorp.com');
     expect(persisted).not.toBeNull();
@@ -180,7 +216,7 @@ describe('AuthService', () => {
   });
 
   it('propagates password hashing and user creation failures', async () => {
-    const { userRepository, passwordHasher } = createTestAuthService();
+    const { userRepository, otpRepository, passwordHasher } = createTestAuthService();
     vi.spyOn(passwordHasher, 'hash').mockRejectedValueOnce(new Error('Hash failure'));
     const tokenService = new HmacTokenService({
       accessSecret: 'test_access_secret_key_123456',
@@ -188,7 +224,7 @@ describe('AuthService', () => {
       accessTtlSeconds: 900,
       refreshTtlSeconds: 604800,
     });
-    const service = new AuthService(userRepository, passwordHasher, tokenService);
+    const service = new AuthService(userRepository, otpRepository, passwordHasher, tokenService);
 
     await expect(
       service.registerRecruiter({

@@ -3,6 +3,7 @@ import { logger } from '../config/logger.js';
 import { RESPONSE_MESSAGES } from '../constants/index.js';
 import type {
   AuthLoginResult,
+  AuthUserDto,
   LoginRequestDto,
   RecruiterRegisterRequestDto,
   RegisterRequestDto,
@@ -14,7 +15,6 @@ import type {
 import { AppError } from '../errors/app.error.js';
 import { AuthMapper } from '../mappers/auth.mapper.js';
 import type { UserRole } from '../models/user.model.js';
-import { InMemoryOtpRepository } from '../repositories/implementations/in-memory-otp.repository.js';
 import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface.js';
 import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
 import { generateNumericOtp, hashOtp, verifyOtpHmac } from '../utils/otp.util.js';
@@ -26,10 +26,10 @@ import type { ITokenService } from './interfaces/token.service.interface.js';
 export class AuthService implements IAuthService {
   constructor(
     private readonly userRepository: IUserRepository,
+    private readonly otpRepository: IOtpRepository,
     private readonly passwordHasher: IPasswordHasher,
     private readonly tokenService: ITokenService,
     private readonly authEventPublisher?: IAuthEventPublisher,
-    private readonly otpRepository: IOtpRepository = new InMemoryOtpRepository(),
   ) {}
 
   public async register(input: RegisterRequestDto): Promise<RegisterResponseDto> {
@@ -89,18 +89,18 @@ export class AuthService implements IAuthService {
       throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
     }
 
-    const consumed = await this.otpRepository.consumeOtpIfValid(
+    const verifiedUser = await this.otpRepository.consumeAndVerifyUser(
       otpRecord.id,
+      user.id,
       now,
       env.otpMaxAttempts,
     );
-    if (!consumed) {
+    if (!verifiedUser) {
       throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
     }
 
-    const verifiedUser = await this.userRepository.markEmailVerified(user.id);
     return {
-      user: AuthMapper.toUserDto(verifiedUser ?? { ...user, status: 'ACTIVE' }),
+      user: AuthMapper.toUserDto(verifiedUser),
     };
   }
 
@@ -129,7 +129,7 @@ export class AuthService implements IAuthService {
       throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
     }
 
-    await this.issueAndStoreOtp(user.id);
+    await this.issueAndPublishOtp(AuthMapper.toUserDto(user));
   }
 
   public async login(input: LoginRequestDto): Promise<AuthLoginResult> {
@@ -143,6 +143,10 @@ export class AuthService implements IAuthService {
     const passwordMatches = await this.passwordHasher.verify(input.password, user.password);
     if (!passwordMatches) {
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_CREDENTIALS);
+    }
+
+    if (user.status === 'UNVERIFIED') {
+      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_UNVERIFIED);
     }
 
     if (user.status === 'SUSPENDED') {
@@ -186,26 +190,18 @@ export class AuthService implements IAuthService {
 
     const userDto = AuthMapper.toUserDto(createdUser);
 
-    if (this.authEventPublisher) {
-      try {
-        await this.authEventPublisher.publishUserRegistered(userDto);
-      } catch (err) {
-        logger.warn({ err, userId: userDto.id }, 'Failed to publish user.registered domain event');
-      }
-    }
-
-    await this.issueAndStoreOtp(userDto.id);
+    await this.issueAndPublishOtp(userDto);
 
     return { user: userDto };
   }
 
-  private async issueAndStoreOtp(userId: string): Promise<void> {
+  private async issueAndPublishOtp(user: AuthUserDto): Promise<void> {
     const otp = generateNumericOtp();
     const otpHash = hashOtp(otp, env.otpHmacSecret);
     const expiresAt = new Date(Date.now() + env.otpTtlSeconds * 1000);
 
     await this.otpRepository.replaceUserOtp({
-      userId,
+      userId: user.id,
       otpHash,
       expiresAt,
     });
@@ -214,6 +210,20 @@ export class AuthService implements IAuthService {
       await this.otpRepository.deleteExpired(new Date());
     } catch (err) {
       logger.warn({ err }, 'Failed to clean up expired OTP records');
+    }
+
+    if (this.authEventPublisher?.publishOtpRequested) {
+      try {
+        await this.authEventPublisher.publishOtpRequested({
+          userId: user.id,
+          email: user.email,
+          name: user.name,
+          otp,
+          expiresInMinutes: Math.ceil(env.otpTtlSeconds / 60),
+        });
+      } catch (err) {
+        logger.warn({ err, userId: user.id }, 'Failed to publish OTP requested event');
+      }
     }
   }
 }

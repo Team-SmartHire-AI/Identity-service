@@ -1,5 +1,5 @@
-import type { AuthUserDto } from '../../dtos/auth.dto.js';
+import type { OtpRequestedEventDto } from '../../dtos/auth.dto.js';
 
 export interface IAuthEventPublisher {
-  publishUserRegistered(user: AuthUserDto): Promise<void>;
+  publishOtpRequested(payload: OtpRequestedEventDto): Promise<void>;
 }

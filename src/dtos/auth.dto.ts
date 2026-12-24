@@ -53,3 +53,11 @@ export interface VerifyOtpResponseDto {
 export interface ResendOtpRequestDto {
   email: string;
 }
+
+export interface OtpRequestedEventDto {
+  userId: string;
+  email: string;
+  name: string;
+  otp: string;
+  expiresInMinutes: number;
+}

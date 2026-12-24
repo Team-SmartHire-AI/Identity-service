@@ -8,6 +8,7 @@ export const RESPONSE_MESSAGES = {
   VALIDATION_FAILED: 'Validation failed',
   INVALID_JSON: 'Malformed JSON in request body',
   INVALID_CREDENTIALS: 'Invalid email or password',
+  ACCOUNT_UNVERIFIED: 'Please verify your email address before signing in',
   ACCOUNT_SUSPENDED: 'Account is suspended',
   ACCOUNT_NOT_PENDING_VERIFICATION: 'Account is not pending email verification',
   OTP_INVALID_OR_EXPIRED: 'Invalid or expired verification code',

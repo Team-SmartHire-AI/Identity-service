@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { CreateOtpInput, OtpRecord } from '../../models/otp.model.js';
+import type { User } from '../../models/user.model.js';
 import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
+import type { IUserRepository } from '../interfaces/user.repository.interface.js';
 
 export class InMemoryOtpRepository implements IOtpRepository {
   private readonly records: OtpRecord[] = [];
+
+  constructor(private readonly userRepository?: IUserRepository) {}
 
   private clone(record: OtpRecord): OtpRecord {
     return {
@@ -79,6 +83,46 @@ export class InMemoryOtpRepository implements IOtpRepository {
     target.consumedAt = new Date(now);
     target.updatedAt = new Date();
     return this.clone(target);
+  }
+
+  public async consumeAndVerifyUser(
+    otpId: string,
+    userId: string,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<User | null> {
+    const target = this.records.find((record) => record.id === otpId && record.userId === userId);
+    if (!target) {
+      return null;
+    }
+
+    if (
+      target.consumedAt !== null ||
+      target.expiresAt.getTime() <= now.getTime() ||
+      target.attempts >= maxAttempts
+    ) {
+      return null;
+    }
+
+    const previousConsumedAt = target.consumedAt;
+    target.consumedAt = new Date(now);
+    target.updatedAt = new Date();
+
+    if (!this.userRepository) {
+      return null;
+    }
+
+    try {
+      const verifiedUser = await this.userRepository.markEmailVerified(userId);
+      if (!verifiedUser) {
+        target.consumedAt = previousConsumedAt;
+        return null;
+      }
+      return verifiedUser;
+    } catch (error) {
+      target.consumedAt = previousConsumedAt;
+      throw error;
+    }
   }
 
   public async deleteExpired(now: Date): Promise<number> {
