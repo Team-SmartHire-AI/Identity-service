@@ -6,6 +6,7 @@ import {
   forgotPasswordBodySchema,
   loginBodySchema,
   logoutBodySchema,
+  recruiterRegisterBodySchema,
   registerBodySchema,
   resendOtpBodySchema,
   resetPasswordBodySchema,
@@ -19,6 +20,12 @@ export function createAuthRouter(authController: IAuthController): Router {
     API_ROUTES.AUTH_REGISTER,
     validate({ body: registerBodySchema }),
     authController.register,
+  );
+
+  router.post(
+    API_ROUTES.AUTH_RECRUITER_REGISTER,
+    validate({ body: recruiterRegisterBodySchema }),
+    authController.registerRecruiter,
   );
 
   router.post(API_ROUTES.AUTH_LOGIN, validate({ body: loginBodySchema }), authController.login);

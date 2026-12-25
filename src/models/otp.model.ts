@@ -14,7 +14,7 @@ export interface OtpRecord {
 
 export interface CreateOtpInput {
   userId: string;
-  purpose: OtpPurpose;
+  purpose?: OtpPurpose;
   otpHash: string;
   expiresAt: Date;
 }

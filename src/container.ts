@@ -7,10 +7,11 @@ import { db } from './db/index.js';
 import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository.js';
 import { DrizzlePasswordResetTokenRepository } from './repositories/implementations/drizzle-password-reset-token.repository.js';
 import { DrizzleRefreshTokenRepository } from './repositories/implementations/drizzle-refresh-token.repository.js';
-import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository.js';
-import type { IOtpRepository } from './repositories/interfaces/otp.repository.interface.js';
+
 import type { IPasswordResetTokenRepository } from './repositories/interfaces/password-reset-token.repository.interface.js';
 import type { IRefreshTokenRepository } from './repositories/interfaces/refresh-token.repository.interface.js';
+import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository.js';
+import type { IOtpRepository } from './repositories/interfaces/otp.repository.interface.js';
 import type { IUserRepository } from './repositories/interfaces/user.repository.interface.js';
 import { AuthService } from './services/auth.service.js';
 import { HealthService } from './services/health.service.js';

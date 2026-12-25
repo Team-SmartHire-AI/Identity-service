@@ -8,6 +8,7 @@ import type {
   RegisterRequestDto,
   ResendOtpRequestDto,
   ResetPasswordRequestDto,
+  RecruiterRegisterRequestDto,
   VerifyOtpRequestDto,
 } from '../dtos/auth.dto.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
@@ -34,6 +35,23 @@ export class AuthController implements IAuthController {
   public readonly register = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.register(req.body as RegisterRequestDto);
     sendSuccess(res, HTTP_STATUS.CREATED, RESPONSE_MESSAGES.REGISTER_SUCCESS, result);
+  };
+
+  public readonly registerRecruiter = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.authService.registerRecruiter(
+      req.body as RecruiterRegisterRequestDto,
+    );
+    sendSuccess(res, HTTP_STATUS.CREATED, RESPONSE_MESSAGES.REGISTER_SUCCESS, result);
+  };
+
+  public readonly verifyOtp = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.authService.verifyOtp(req.body as VerifyOtpRequestDto);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_VERIFIED_SUCCESS, result);
+  };
+
+  public readonly resendOtp = async (req: Request, res: Response): Promise<void> => {
+    await this.authService.resendOtp(req.body as ResendOtpRequestDto);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_RESEND_SUCCESS, null);
   };
 
   public readonly login = async (req: Request, res: Response): Promise<void> => {
@@ -74,16 +92,6 @@ export class AuthController implements IAuthController {
     });
 
     sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.LOGOUT_SUCCESS, null);
-  };
-
-  public readonly verifyOtp = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.authService.verifyOtp(req.body as VerifyOtpRequestDto);
-    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_VERIFIED_SUCCESS, result);
-  };
-
-  public readonly resendOtp = async (req: Request, res: Response): Promise<void> => {
-    await this.authService.resendOtp(req.body as ResendOtpRequestDto);
-    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_RESEND_SUCCESS, null);
   };
 
   public readonly forgotPassword = async (req: Request, res: Response): Promise<void> => {

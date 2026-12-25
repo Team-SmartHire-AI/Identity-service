@@ -1,7 +1,8 @@
 import { and, desc, eq, gt, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
-import { emailOtps } from '../../db/schema/index.js';
+import { emailOtps, users } from '../../db/schema/index.js';
 import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.js';
+import type { User } from '../../models/user.model.js';
 import type { IOtpRepository } from '../interfaces/otp.repository.interface.js';
 
 export class DrizzleOtpRepository implements IOtpRepository {
@@ -39,15 +40,43 @@ export class DrizzleOtpRepository implements IOtpRepository {
   }
 
   public async replaceUserOtp(input: CreateOtpInput): Promise<OtpRecord> {
-    const now = new Date();
+    const created = await this.replaceUserOtpWithCooldown(input, 0);
+    if (!created) {
+      throw new Error('PostgreSQL insert did not return an OTP record');
+    }
+    return created;
+  }
+
+  public async replaceUserOtpWithCooldown(
+    input: CreateOtpInput,
+    cooldownSeconds: number,
+    now: Date = new Date(),
+  ): Promise<OtpRecord | null> {
+    const purpose: OtpPurpose = input.purpose ?? 'EMAIL_VERIFICATION';
+    const cooldownCutoff = new Date(now.getTime() - cooldownSeconds * 1000);
+
     return this.db.transaction(async (tx) => {
+      if (cooldownSeconds > 0) {
+        const [latest] = await tx
+          .select()
+          .from(emailOtps)
+          .where(and(eq(emailOtps.userId, input.userId), eq(emailOtps.purpose, purpose)))
+          .orderBy(desc(emailOtps.createdAt), desc(emailOtps.id))
+          .limit(1)
+          .for('update');
+
+        if (latest && latest.createdAt.getTime() > cooldownCutoff.getTime()) {
+          return null;
+        }
+      }
+
       await tx
         .update(emailOtps)
         .set({ consumedAt: now })
         .where(
           and(
             eq(emailOtps.userId, input.userId),
-            eq(emailOtps.purpose, input.purpose),
+            eq(emailOtps.purpose, purpose),
             isNull(emailOtps.consumedAt),
           ),
         );
@@ -56,11 +85,13 @@ export class DrizzleOtpRepository implements IOtpRepository {
         .insert(emailOtps)
         .values({
           userId: input.userId,
-          purpose: input.purpose,
+          purpose,
           otpHash: input.otpHash,
           expiresAt: input.expiresAt,
           attempts: 0,
           consumedAt: null,
+          createdAt: now,
+          updatedAt: now,
         })
         .returning();
 
@@ -109,6 +140,45 @@ export class DrizzleOtpRepository implements IOtpRepository {
       .returning({ id: emailOtps.id });
 
     return updated.length > 0;
+  }
+
+  public async consumeAndVerifyUser(
+    otpId: string,
+    userId: string,
+    now: Date,
+    maxAttempts: number,
+  ): Promise<User | null> {
+    return this.db.transaction(async (tx) => {
+      const [consumed] = await tx
+        .update(emailOtps)
+        .set({ consumedAt: now })
+        .where(
+          and(
+            eq(emailOtps.id, otpId),
+            eq(emailOtps.userId, userId),
+            isNull(emailOtps.consumedAt),
+            gt(emailOtps.expiresAt, now),
+            lt(emailOtps.attempts, maxAttempts),
+          ),
+        )
+        .returning();
+
+      if (!consumed) {
+        return null;
+      }
+
+      const [verifiedUser] = await tx
+        .update(users)
+        .set({ status: 'ACTIVE' })
+        .where(and(eq(users.id, userId), eq(users.status, 'UNVERIFIED')))
+        .returning();
+
+      if (!verifiedUser) {
+        throw new Error('Failed to activate user account during OTP verification');
+      }
+
+      return verifiedUser;
+    });
   }
 
   public async delete(id: string): Promise<boolean> {

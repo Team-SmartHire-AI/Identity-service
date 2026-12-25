@@ -40,6 +40,7 @@ export class InMemoryUserRepository
       name: input.name,
       email: normalizedEmail,
       password: input.password,
+      role: input.role ?? 'CANDIDATE',
       status: input.status ?? 'UNVERIFIED',
       createdAt: now,
       updatedAt: now,
@@ -49,6 +50,10 @@ export class InMemoryUserRepository
   }
 
   public async markEmailVerified(userId: string): Promise<User | null> {
+    const existing = await this.findById(userId);
+    if (!existing || existing.status !== 'UNVERIFIED') {
+      return null;
+    }
     return this.update(userId, { status: 'ACTIVE', updatedAt: new Date() });
   }
 

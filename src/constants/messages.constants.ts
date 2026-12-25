@@ -21,9 +21,11 @@ export const RESPONSE_MESSAGES = {
   PASSWORD_RESET_TOKEN_INVALID: 'Invalid or expired password reset link',
   PASSWORD_RESET_COOLDOWN: 'Please wait before requesting another password reset link',
   ACCOUNT_NOT_PENDING_VERIFICATION: 'Account is already verified or cannot be verified',
+  ACCOUNT_UNVERIFIED: 'Please verify your email address before signing in',
   ACCOUNT_SUSPENDED: 'Account is suspended',
   EMAIL_ALREADY_EXISTS: 'An account with this email already exists',
   NOT_FOUND: 'Resource not found',
+  TOO_MANY_REQUESTS: 'Too many requests. Please try again later',
   INTERNAL_SERVER_ERROR: 'Internal server error',
   routeNotFound: (method: string, path: string): string => `Route ${method} ${path} not found`,
 } as const;
@@ -31,11 +33,18 @@ export const RESPONSE_MESSAGES = {
 export const VALIDATION_MESSAGES = {
   FULL_NAME_REQUIRED: 'Full name is required',
   FULL_NAME_MIN: 'Name must be at least 2 characters',
+  COMPANY_NAME_REQUIRED: 'Company name is required',
+  COMPANY_NAME_MIN: 'Company name must be at least 2 characters',
   EMAIL_INVALID: 'Please enter a valid email address',
+  BUSINESS_EMAIL_REQUIRED: 'Please use a business email address (personal emails are not allowed)',
   PASSWORD_REQUIRED: 'Password is required',
   PASSWORD_STRENGTH: 'Password must be at least 8 characters and include a letter and a number',
   OTP_INVALID: 'Verification code must be exactly 6 digits',
   RESET_TOKEN_REQUIRED: 'Password reset token is required',
+  PASSWORD_MIN_LENGTH: 'Password must be at least 8 characters',
+  PASSWORD_MAX_LENGTH: 'Password must not exceed 20 characters',
+  PASSWORD_NUMBER_REQUIRED: 'Password must contain at least one number',
+  PASSWORD_SPECIAL_REQUIRED: 'Password must contain at least one special character',
 } as const;
 
 export const LOG_MESSAGES = {

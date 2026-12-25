@@ -5,6 +5,7 @@ import type {
   AuthLoginResult,
   ForgotPasswordRequestDto,
   LoginRequestDto,
+  RecruiterRegisterRequestDto,
   RegisterRequestDto,
   RegisterResponseDto,
   ResendOtpRequestDto,
@@ -15,7 +16,7 @@ import type {
 import { AppError } from '../errors/app.error.js';
 import { AuthMapper } from '../mappers/auth.mapper.js';
 import type { OtpPurpose } from '../models/otp.model.js';
-import type { User } from '../models/user.model.js';
+import type { User, UserRole } from '../models/user.model.js';
 import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface.js';
 import type { IPasswordResetTokenRepository } from '../repositories/interfaces/password-reset-token.repository.interface.js';
 import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.js';
@@ -44,33 +45,21 @@ export class AuthService implements IAuthService {
   ) {}
 
   public async register(input: RegisterRequestDto): Promise<RegisterResponseDto> {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const existingUser = await this.userRepository.findByEmail(normalizedEmail);
-
-    if (existingUser) {
-      throw AppError.conflict(RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS);
-    }
-
-    const hashedPassword = await this.passwordHasher.hash(input.password);
-    const createdUser = await this.userRepository.createUser({
+    return this.createAccount({
       name: input.fullName.trim(),
-      email: normalizedEmail,
-      password: hashedPassword,
+      email: input.email,
+      password: input.password,
+      role: 'CANDIDATE',
     });
+  }
 
-    const userDto = AuthMapper.toUserDto(createdUser);
-
-    await this.issueAndStoreOtp(createdUser, 'EMAIL_VERIFICATION');
-
-    if (this.authEventPublisher) {
-      try {
-        await this.authEventPublisher.publishUserRegistered(userDto);
-      } catch (err) {
-        logger.warn({ err, userId: userDto.id }, LOG_MESSAGES.AUTH_EVENT_PUBLISH_FAILED);
-      }
-    }
-
-    return { user: userDto };
+  public async registerRecruiter(input: RecruiterRegisterRequestDto): Promise<RegisterResponseDto> {
+    return this.createAccount({
+      name: input.companyName.trim(),
+      email: input.email,
+      password: input.password,
+      role: 'RECRUITER',
+    });
   }
 
   public async login(input: LoginRequestDto): Promise<AuthLoginResult> {
@@ -84,6 +73,10 @@ export class AuthService implements IAuthService {
     const passwordMatches = await this.passwordHasher.verify(input.password, user.password);
     if (!passwordMatches) {
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_CREDENTIALS);
+    }
+
+    if (user.status === 'UNVERIFIED') {
+      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_UNVERIFIED);
     }
 
     if (user.status === 'SUSPENDED') {
@@ -234,16 +227,16 @@ export class AuthService implements IAuthService {
       throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
     }
 
-    const consumed = await this.otpRepository.consumeOtpIfValid(
-      otpRecord.id,
-      now,
-      env.otpMaxAttempts,
-    );
-    if (!consumed) {
-      throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
-    }
-
     if (purpose === 'PASSWORD_RESET') {
+      const consumed = await this.otpRepository.consumeOtpIfValid(
+        otpRecord.id,
+        now,
+        env.otpMaxAttempts,
+      );
+      if (!consumed) {
+        throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
+      }
+
       const resetToken = generateResetToken();
       const tokenHash = hashHmacSha256(resetToken, env.passwordResetHmacSecret);
       const expiresAt = new Date(Date.now() + env.passwordResetTtlSeconds * 1000);
@@ -260,10 +253,16 @@ export class AuthService implements IAuthService {
       };
     }
 
-    const verifiedUser = (await this.userRepository.markEmailVerified(user.id)) ?? {
-      ...user,
-      status: 'ACTIVE',
-    };
+    const verifiedUser = await this.otpRepository.consumeAndVerifyUser(
+      otpRecord.id,
+      user.id,
+      now,
+      env.otpMaxAttempts,
+    );
+    if (!verifiedUser) {
+      throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
+    }
+
     return {
       user: AuthMapper.toUserDto(verifiedUser),
     };
@@ -289,16 +288,7 @@ export class AuthService implements IAuthService {
       throw AppError.badRequest(RESPONSE_MESSAGES.ACCOUNT_NOT_PENDING_VERIFICATION);
     }
 
-    const latestOtp = await this.otpRepository.findLatestByUserId(user.id, purpose);
-    const now = new Date();
-    if (
-      latestOtp &&
-      now.getTime() - latestOtp.createdAt.getTime() < env.otpResendCooldownSeconds * 1000
-    ) {
-      throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
-    }
-
-    await this.issueAndStoreOtp(user, purpose);
+    await this.issueAndStoreOtp(user, purpose, env.otpResendCooldownSeconds);
   }
 
   public async forgotPassword(input: ForgotPasswordRequestDto): Promise<void> {
@@ -313,16 +303,7 @@ export class AuthService implements IAuthService {
       throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
-    const latestOtp = await this.otpRepository.findLatestByUserId(user.id, 'PASSWORD_RESET');
-    const now = new Date();
-    if (
-      latestOtp &&
-      now.getTime() - latestOtp.createdAt.getTime() < env.otpResendCooldownSeconds * 1000
-    ) {
-      throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
-    }
-
-    await this.issueAndStoreOtp(user, 'PASSWORD_RESET');
+    await this.issueAndStoreOtp(user, 'PASSWORD_RESET', env.otpResendCooldownSeconds);
   }
 
   public async resetPassword(input: ResetPasswordRequestDto): Promise<void> {
@@ -359,6 +340,42 @@ export class AuthService implements IAuthService {
     await this.refreshTokenRepository.revokeAllForUser(user.id, now);
   }
 
+  private async createAccount(input: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+  }): Promise<RegisterResponseDto> {
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existingUser = await this.userRepository.findByEmail(normalizedEmail);
+
+    if (existingUser) {
+      throw AppError.conflict(RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS);
+    }
+
+    const hashedPassword = await this.passwordHasher.hash(input.password);
+    const createdUser = await this.userRepository.createUser({
+      name: input.name,
+      email: normalizedEmail,
+      password: hashedPassword,
+      role: input.role,
+    });
+
+    const userDto = AuthMapper.toUserDto(createdUser);
+
+    await this.issueAndStoreOtp(createdUser, 'EMAIL_VERIFICATION', 0);
+
+    if (this.authEventPublisher) {
+      try {
+        await this.authEventPublisher.publishUserRegistered(userDto);
+      } catch (err) {
+        logger.warn({ err, userId: userDto.id }, LOG_MESSAGES.AUTH_EVENT_PUBLISH_FAILED);
+      }
+    }
+
+    return { user: userDto };
+  }
+
   private async createAuthenticatedSession(user: User): Promise<AuthLoginResult> {
     const userDto = AuthMapper.toUserDto(user);
     const accessToken = this.tokenService.signAccessToken(userDto.id, userDto.email);
@@ -388,17 +405,28 @@ export class AuthService implements IAuthService {
     };
   }
 
-  private async issueAndStoreOtp(user: User, purpose: OtpPurpose): Promise<void> {
+  private async issueAndStoreOtp(
+    user: User,
+    purpose: OtpPurpose,
+    cooldownSeconds: number,
+  ): Promise<void> {
     const otp = generateNumericOtp();
     const otpHash = hashOtp(otp, env.otpHmacSecret);
     const expiresAt = new Date(Date.now() + env.otpTtlSeconds * 1000);
 
-    await this.otpRepository.replaceUserOtp({
-      userId: user.id,
-      purpose,
-      otpHash,
-      expiresAt,
-    });
+    const replaced = await this.otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: user.id,
+        purpose,
+        otpHash,
+        expiresAt,
+      },
+      cooldownSeconds,
+    );
+
+    if (!replaced) {
+      throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
+    }
 
     try {
       await this.otpRepository.deleteExpired(new Date());

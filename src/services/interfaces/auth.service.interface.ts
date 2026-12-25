@@ -2,6 +2,7 @@ import type {
   AuthLoginResult,
   ForgotPasswordRequestDto,
   LoginRequestDto,
+  RecruiterRegisterRequestDto,
   RegisterRequestDto,
   RegisterResponseDto,
   ResendOtpRequestDto,
@@ -18,6 +19,7 @@ export interface LogoutParams {
 
 export interface IAuthService {
   register(input: RegisterRequestDto): Promise<RegisterResponseDto>;
+  registerRecruiter(input: RecruiterRegisterRequestDto): Promise<RegisterResponseDto>;
   login(input: LoginRequestDto): Promise<AuthLoginResult>;
   refreshToken(refreshToken: string | null): Promise<AuthLoginResult>;
   logout(params: LogoutParams): Promise<void>;

@@ -38,7 +38,7 @@ const envSchema = z.object({
     .refine((value) => value.startsWith('amqp://') || value.startsWith('amqps://'), {
       message: 'RABBITMQ_URL must be a valid AMQP connection string',
     }),
-  RABBITMQ_EXCHANGE: z.string().trim().min(1).default('smarthire.identity'),
+  RABBITMQ_EXCHANGE: z.string().trim().min(1).default('smarthire.Identity'),
   JWT_ACCESS_SECRET: z
     .string()
     .trim()
@@ -56,9 +56,6 @@ const envSchema = z.object({
     .trim()
     .min(16, 'OTP_HMAC_SECRET must be at least 16 characters')
     .default('dev_only_change_me_otp_hmac_secret_key'),
-  OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
-  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(600).default(30),
-  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
   FRONTEND_URL: z
     .string()
     .trim()
@@ -71,6 +68,9 @@ const envSchema = z.object({
     .default('dev_only_change_me_reset_hmac_secret_key'),
   PASSWORD_RESET_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   PASSWORD_RESET_COOLDOWN_SECONDS: z.coerce.number().int().min(10).max(600).default(30),
+  OTP_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(300),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(5).max(300).default(30),
 });
 
 function parseCorsOrigins(rawCorsOrigin: string): string[] {
@@ -112,12 +112,12 @@ export interface EnvConfig {
   jwtRefreshTtlSeconds: number;
   otpHmacSecret: string;
   otpTtlSeconds: number;
-  otpResendCooldownSeconds: number;
-  otpMaxAttempts: number;
   frontendUrl: string;
   passwordResetHmacSecret: string;
   passwordResetTtlSeconds: number;
   passwordResetCooldownSeconds: number;
+  otpMaxAttempts: number;
+  otpResendCooldownSeconds: number;
   isDevelopment: boolean;
   isTest: boolean;
   isProduction: boolean;
@@ -209,12 +209,12 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     jwtRefreshTtlSeconds: parsed.data.JWT_REFRESH_TTL_SECONDS,
     otpHmacSecret: parsed.data.OTP_HMAC_SECRET,
     otpTtlSeconds: parsed.data.OTP_TTL_SECONDS,
-    otpResendCooldownSeconds: parsed.data.OTP_RESEND_COOLDOWN_SECONDS,
-    otpMaxAttempts: parsed.data.OTP_MAX_ATTEMPTS,
     frontendUrl: parsed.data.FRONTEND_URL.replace(/\/+$/, ''),
     passwordResetHmacSecret: parsed.data.PASSWORD_RESET_HMAC_SECRET,
     passwordResetTtlSeconds: parsed.data.PASSWORD_RESET_TTL_SECONDS,
     passwordResetCooldownSeconds: parsed.data.PASSWORD_RESET_COOLDOWN_SECONDS,
+    otpMaxAttempts: parsed.data.OTP_MAX_ATTEMPTS,
+    otpResendCooldownSeconds: parsed.data.OTP_RESEND_COOLDOWN_SECONDS,
     isDevelopment: parsed.data.NODE_ENV === 'development',
     isTest: parsed.data.NODE_ENV === 'test',
     isProduction: parsed.data.NODE_ENV === 'production',
