@@ -120,15 +120,6 @@ export class AuthService implements IAuthService {
       throw AppError.badRequest(RESPONSE_MESSAGES.ACCOUNT_NOT_PENDING_VERIFICATION);
     }
 
-    const latestOtp = await this.otpRepository.findLatestByUserId(user.id);
-    const now = new Date();
-    if (
-      latestOtp &&
-      now.getTime() - latestOtp.createdAt.getTime() < env.otpResendCooldownSeconds * 1000
-    ) {
-      throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
-    }
-
     await this.issueAndPublishOtp(AuthMapper.toUserDto(user));
   }
 
@@ -200,11 +191,18 @@ export class AuthService implements IAuthService {
     const otpHash = hashOtp(otp, env.otpHmacSecret);
     const expiresAt = new Date(Date.now() + env.otpTtlSeconds * 1000);
 
-    await this.otpRepository.replaceUserOtp({
-      userId: user.id,
-      otpHash,
-      expiresAt,
-    });
+    const replaced = await this.otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: user.id,
+        otpHash,
+        expiresAt,
+      },
+      env.otpResendCooldownSeconds,
+    );
+
+    if (!replaced) {
+      throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
+    }
 
     try {
       await this.otpRepository.deleteExpired(new Date());

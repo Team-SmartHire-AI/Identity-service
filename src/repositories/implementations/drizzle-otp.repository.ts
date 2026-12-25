@@ -19,25 +19,38 @@ export class DrizzleOtpRepository implements IOtpRepository {
     return found ?? null;
   }
 
-  public async replaceUserOtp(input: CreateOtpInput): Promise<OtpRecord> {
-    return this.db.transaction(async (tx) => {
-      await tx.delete(otps).where(eq(otps.userId, input.userId));
-
-      const [created] = await tx
-        .insert(otps)
-        .values({
-          userId: input.userId,
+  public async replaceUserOtpWithCooldown(
+    input: CreateOtpInput,
+    cooldownSeconds: number,
+    now: Date = new Date(),
+  ): Promise<OtpRecord | null> {
+    const cooldownCutoff = new Date(now.getTime() - cooldownSeconds * 1000);
+    const [replaced] = await this.db
+      .insert(otps)
+      .values({
+        userId: input.userId,
+        otpHash: input.otpHash,
+        expiresAt: input.expiresAt,
+        attempts: 0,
+        consumedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: otps.userId,
+        set: {
           otpHash: input.otpHash,
           expiresAt: input.expiresAt,
-        })
-        .returning();
+          attempts: 0,
+          consumedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+        where: sql`${otps.createdAt} <= ${cooldownCutoff}`,
+      })
+      .returning();
 
-      if (!created) {
-        throw new Error('PostgreSQL insert did not return an OTP record');
-      }
-
-      return created;
-    });
+    return replaced ?? null;
   }
 
   public async incrementAttempts(id: string): Promise<OtpRecord | null> {

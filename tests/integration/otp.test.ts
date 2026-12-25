@@ -80,11 +80,14 @@ test.describe('Email OTP Verification API (/api/v1/auth)', () => {
       const stored = await otpRepository.findLatestByUserId(regBody.data.user.id);
       expect(stored).not.toBeNull();
 
-      await otpRepository.replaceUserOtp({
-        userId: regBody.data.user.id,
-        otpHash: hashOtp('654321', env.otpHmacSecret),
-        expiresAt: new Date(Date.now() + 300_000),
-      });
+      await otpRepository.replaceUserOtpWithCooldown(
+        {
+          userId: regBody.data.user.id,
+          otpHash: hashOtp('654321', env.otpHmacSecret),
+          expiresAt: new Date(Date.now() + 300_000),
+        },
+        0,
+      );
 
       const verifyRes = await apiContext.post(VERIFY_OTP_PATH, {
         data: {

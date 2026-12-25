@@ -61,11 +61,14 @@ describe('AuthService Email OTP Verification', () => {
     expect(storedOtp?.otpHash).toMatch(/^[a-f0-9]{64}$/);
 
     // Seed a known OTP to verify HMAC verification and status transition
-    await otpRepository.replaceUserOtp({
-      userId: registered.user.id,
-      otpHash: hashOtp('654321', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() + 300_000),
-    });
+    await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: registered.user.id,
+        otpHash: hashOtp('654321', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() + 300_000),
+      },
+      0,
+    );
 
     const verified = await authService.verifyOtp({
       email: 'HR@AcmeCorp.com',
@@ -87,11 +90,14 @@ describe('AuthService Email OTP Verification', () => {
       password: 'Password@123',
     });
 
-    await otpRepository.replaceUserOtp({
-      userId: registered.user.id,
-      otpHash: hashOtp('654321', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() + 300_000),
-    });
+    await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: registered.user.id,
+        otpHash: hashOtp('654321', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() + 300_000),
+      },
+      0,
+    );
 
     await expect(
       authService.verifyOtp({ email: 'hr@acmecorp.com', otp: '000000' }),
@@ -113,11 +119,14 @@ describe('AuthService Email OTP Verification', () => {
       role: 'RECRUITER',
     });
 
-    await otpRepository.replaceUserOtp({
-      userId: user.id,
-      otpHash: hashOtp('123456', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() - 60_000),
-    });
+    await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: user.id,
+        otpHash: hashOtp('123456', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() - 60_000),
+      },
+      0,
+    );
 
     await expect(
       authService.verifyOtp({ email: 'expired@acmecorp.com', otp: '123456' }),
@@ -152,13 +161,16 @@ describe('AuthService Email OTP Verification', () => {
       password: 'Password@123',
     });
 
-    const otpRecord = await otpRepository.replaceUserOtp({
-      userId: registered.user.id,
-      otpHash: hashOtp('654321', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() + 300_000),
-    });
+    const otpRecord = await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: registered.user.id,
+        otpHash: hashOtp('654321', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() + 300_000),
+      },
+      0,
+    );
     for (let i = 0; i < env.otpMaxAttempts; i += 1) {
-      await otpRepository.incrementAttempts(otpRecord.id);
+      await otpRepository.incrementAttempts(otpRecord!.id);
     }
 
     await expect(
@@ -178,11 +190,14 @@ describe('AuthService Email OTP Verification', () => {
       password: 'Password@123',
     });
 
-    await otpRepository.replaceUserOtp({
-      userId: registered.user.id,
-      otpHash: hashOtp('654321', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() + 300_000),
-    });
+    await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: registered.user.id,
+        otpHash: hashOtp('654321', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() + 300_000),
+      },
+      0,
+    );
 
     const results = await Promise.allSettled([
       authService.verifyOtp({ email: 'concurrent@acmecorp.com', otp: '654321' }),
@@ -202,42 +217,67 @@ describe('AuthService Email OTP Verification', () => {
     });
   });
 
-  it('resends OTP, invalidates previous OTP, and enforces resend cooldown', async () => {
-    const { authService, otpRepository } = createOtpTestContext();
+  it('resends OTP atomically, invalidates previous OTP, and enforces resend cooldown including concurrent requests', async () => {
+    vi.useFakeTimers();
+    try {
+      const baseTime = new Date('2026-01-01T00:00:00.000Z');
+      vi.setSystemTime(baseTime);
 
-    const registered = await authService.registerRecruiter({
-      companyName: 'Acme Corp',
-      email: 'resend@acmecorp.com',
-      password: 'Password@123',
-    });
+      const { authService, otpRepository } = createOtpTestContext();
 
-    const firstRecord = await otpRepository.replaceUserOtp({
-      userId: registered.user.id,
-      otpHash: hashOtp('111111', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() + 300_000),
-    });
+      const registered = await authService.registerRecruiter({
+        companyName: 'Acme Corp',
+        email: 'resend@acmecorp.com',
+        password: 'Password@123',
+      });
 
-    await expect(
-      authService.resendOtp({ email: 'resend@acmecorp.com' }),
-    ).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
-      message: RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN,
-    });
+      const firstRecord = await otpRepository.replaceUserOtpWithCooldown(
+        {
+          userId: registered.user.id,
+          otpHash: hashOtp('111111', env.otpHmacSecret),
+          expiresAt: new Date(Date.now() + 300_000),
+        },
+        0,
+      );
 
-    vi.spyOn(otpRepository, 'findLatestByUserId').mockResolvedValueOnce({
-      ...firstRecord,
-      createdAt: new Date(Date.now() - (env.otpResendCooldownSeconds + 5) * 1000),
-    });
+      await expect(
+        authService.resendOtp({ email: 'resend@acmecorp.com' }),
+      ).rejects.toMatchObject({
+        statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
+        message: RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN,
+      });
 
-    await authService.resendOtp({ email: 'resend@acmecorp.com' });
-    const latestAfterResend = await otpRepository.findLatestByUserId(registered.user.id);
-    expect(latestAfterResend?.id).not.toBe(firstRecord.id);
+      vi.setSystemTime(
+        new Date(baseTime.getTime() + (env.otpResendCooldownSeconds + 1) * 1000),
+      );
 
-    await expect(
-      authService.verifyOtp({ email: 'resend@acmecorp.com', otp: '111111' }),
-    ).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.BAD_REQUEST,
-    });
+      const concurrentResults = await Promise.allSettled([
+        authService.resendOtp({ email: 'resend@acmecorp.com' }),
+        authService.resendOtp({ email: 'resend@acmecorp.com' }),
+      ]);
+
+      const fulfilled = concurrentResults.filter((r) => r.status === 'fulfilled');
+      const rejected = concurrentResults.filter((r) => r.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      if (rejected[0]?.status === 'rejected') {
+        expect(rejected[0].reason).toMatchObject({
+          statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
+          message: RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN,
+        });
+      }
+
+      const latestAfterResend = await otpRepository.findLatestByUserId(registered.user.id);
+      expect(latestAfterResend?.id).not.toBe(firstRecord!.id);
+
+      await expect(
+        authService.verifyOtp({ email: 'resend@acmecorp.com', otp: '111111' }),
+      ).rejects.toMatchObject({
+        statusCode: HTTP_STATUS.BAD_REQUEST,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('handles event-publishing failures without failing registration and cleans up expired OTPs', async () => {
@@ -251,11 +291,14 @@ describe('AuthService Email OTP Verification', () => {
       password: 'hashed-password',
       role: 'RECRUITER',
     });
-    await otpRepository.replaceUserOtp({
-      userId: otherUser.id,
-      otpHash: hashOtp('123456', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() - 10_000),
-    });
+    await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: otherUser.id,
+        otpHash: hashOtp('123456', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() - 10_000),
+      },
+      0,
+    );
 
     const registered = await authService.registerRecruiter({
       companyName: 'Acme Corp',
@@ -276,11 +319,14 @@ describe('AuthService Email OTP Verification', () => {
       password: 'Password@123',
     });
 
-    const otpRecord = await otpRepository.replaceUserOtp({
-      userId: registered.user.id,
-      otpHash: hashOtp('654321', env.otpHmacSecret),
-      expiresAt: new Date(Date.now() + 300_000),
-    });
+    const otpRecord = await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: registered.user.id,
+        otpHash: hashOtp('654321', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() + 300_000),
+      },
+      0,
+    );
 
     vi.spyOn(userRepository, 'markEmailVerified').mockRejectedValueOnce(
       new Error('DB activation error'),
@@ -291,7 +337,7 @@ describe('AuthService Email OTP Verification', () => {
     ).rejects.toThrow('DB activation error');
 
     const latestOtp = await otpRepository.findLatestByUserId(registered.user.id);
-    expect(latestOtp?.id).toBe(otpRecord.id);
+    expect(latestOtp?.id).toBe(otpRecord!.id);
     expect(latestOtp?.consumedAt).toBeNull();
   });
 });

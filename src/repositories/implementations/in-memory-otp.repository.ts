@@ -28,14 +28,25 @@ export class InMemoryOtpRepository implements IOtpRepository {
     return latest ? this.clone(latest) : null;
   }
 
-  public async replaceUserOtp(input: CreateOtpInput): Promise<OtpRecord> {
-    for (let i = this.records.length - 1; i >= 0; i -= 1) {
-      if (this.records[i]?.userId === input.userId) {
-        this.records.splice(i, 1);
-      }
+  public async replaceUserOtpWithCooldown(
+    input: CreateOtpInput,
+    cooldownSeconds: number,
+    now: Date = new Date(),
+  ): Promise<OtpRecord | null> {
+    const existingIndex = this.records.findIndex((record) => record.userId === input.userId);
+    const existing = existingIndex >= 0 ? this.records[existingIndex] : undefined;
+
+    if (
+      existing &&
+      now.getTime() - existing.createdAt.getTime() < cooldownSeconds * 1000
+    ) {
+      return null;
     }
 
-    const now = new Date();
+    if (existingIndex >= 0) {
+      this.records.splice(existingIndex, 1);
+    }
+
     const created: OtpRecord = {
       id: randomUUID(),
       userId: input.userId,
@@ -43,8 +54,8 @@ export class InMemoryOtpRepository implements IOtpRepository {
       expiresAt: new Date(input.expiresAt),
       attempts: 0,
       consumedAt: null,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: new Date(now),
+      updatedAt: new Date(now),
     };
 
     this.records.push(created);
