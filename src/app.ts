@@ -7,16 +7,19 @@ import { createContainer, type AppContainer } from './container.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
 import { requestLoggerMiddleware } from './middlewares/request-logger.middleware.js';
+import { createHealthRouter } from './routes/health.routes.js';
 import { createApiRouter } from './routes/index.js';
 
-export function createApp(_container: AppContainer = createContainer()): Express {
+export function createApp(container: AppContainer = createContainer()): Express {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(
     cors({
       origin: env.corsOrigins.includes('*') ? '*' : env.corsOrigins,
+      credentials: !env.corsOrigins.includes('*'),
     }),
   );
 
@@ -27,7 +30,8 @@ export function createApp(_container: AppContainer = createContainer()): Express
     res.status(HTTP_STATUS.NO_CONTENT).end();
   });
 
-  app.use(API_ROUTES.API_V1_PREFIX, createApiRouter());
+  app.use(API_ROUTES.HEALTH, createHealthRouter(container.healthController));
+  app.use(API_ROUTES.API_V1_PREFIX, createApiRouter(container.authController));
 
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

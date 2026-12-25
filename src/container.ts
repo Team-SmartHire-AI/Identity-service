@@ -1,7 +1,61 @@
-export type AppContainer = Record<string, never>;
+import { env } from './config/env.js';
+import { AuthController } from './controllers/auth.controller.js';
+import { HealthController } from './controllers/health.controller.js';
+import { db } from './db/index.js';
+import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository.js';
+import type { IUserRepository } from './repositories/interfaces/user.repository.interface.js';
+import { AuthService } from './services/auth.service.js';
+import { HealthService } from './services/health.service.js';
+import type { IAuthEventPublisher } from './services/interfaces/auth-event-publisher.interface.js';
+import type { IAuthService } from './services/interfaces/auth.service.interface.js';
+import type { IHealthService } from './services/interfaces/health.service.interface.js';
+import type { IPasswordHasher } from './services/interfaces/password-hasher.interface.js';
+import type { ITokenService } from './services/interfaces/token.service.interface.js';
+import { ScryptPasswordHasher } from './services/password-hasher.service.js';
+import { RabbitMqAuthEventPublisher } from './services/rabbitmq-auth-event.publisher.js';
+import { HmacTokenService } from './services/token.service.js';
+
+export interface AppContainer {
+  healthService: IHealthService;
+  healthController: HealthController;
+  userRepository: IUserRepository;
+  passwordHasher: IPasswordHasher;
+  tokenService: ITokenService;
+  authEventPublisher: IAuthEventPublisher;
+  authService: IAuthService;
+  authController: AuthController;
+}
 
 export type ContainerOverrides = Partial<AppContainer>;
 
-export function createContainer(_overrides: ContainerOverrides = {}): AppContainer {
-  return {};
+export function createContainer(overrides: ContainerOverrides = {}): AppContainer {
+  const healthService = overrides.healthService ?? new HealthService(env.serviceName);
+  const healthController = overrides.healthController ?? new HealthController(healthService);
+
+  const userRepository = overrides.userRepository ?? new DrizzleUserRepository(db);
+  const passwordHasher = overrides.passwordHasher ?? new ScryptPasswordHasher();
+  const tokenService =
+    overrides.tokenService ??
+    new HmacTokenService({
+      accessSecret: env.jwtAccessSecret,
+      refreshSecret: env.jwtRefreshSecret,
+      accessTtlSeconds: env.jwtAccessTtlSeconds,
+      refreshTtlSeconds: env.jwtRefreshTtlSeconds,
+    });
+  const authEventPublisher = overrides.authEventPublisher ?? new RabbitMqAuthEventPublisher();
+  const authService =
+    overrides.authService ??
+    new AuthService(userRepository, passwordHasher, tokenService, authEventPublisher);
+  const authController = overrides.authController ?? new AuthController(authService);
+
+  return {
+    healthService,
+    healthController,
+    userRepository,
+    passwordHasher,
+    tokenService,
+    authEventPublisher,
+    authService,
+    authController,
+  };
 }

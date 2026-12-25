@@ -31,6 +31,26 @@ const envSchema = z.object({
     .refine((value) => value.startsWith('postgres://') || value.startsWith('postgresql://'), {
       message: 'DATABASE_URL must be a valid PostgreSQL connection string',
     }),
+  RABBITMQ_URL: z
+    .string()
+    .trim()
+    .min(1, 'RABBITMQ_URL is required')
+    .refine((value) => value.startsWith('amqp://') || value.startsWith('amqps://'), {
+      message: 'RABBITMQ_URL must be a valid AMQP connection string',
+    }),
+  RABBITMQ_EXCHANGE: z.string().trim().min(1).default('smarthire.events'),
+  JWT_ACCESS_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'JWT_ACCESS_SECRET must be at least 16 characters')
+    .default('dev_only_change_me_access_secret_key'),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'JWT_REFRESH_SECRET must be at least 16 characters')
+    .default('dev_only_change_me_refresh_secret_key'),
+  JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+  JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().min(300).max(2592000).default(604800),
 });
 
 function parseCorsOrigins(rawCorsOrigin: string): string[] {
@@ -64,9 +84,23 @@ export interface EnvConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   corsOrigins: string[];
   databaseUrl: string;
+  rabbitmqUrl: string;
+  rabbitmqExchange: string;
+  jwtAccessSecret: string;
+  jwtRefreshSecret: string;
+  jwtAccessTtlSeconds: number;
+  jwtRefreshTtlSeconds: number;
   isDevelopment: boolean;
   isTest: boolean;
   isProduction: boolean;
+}
+
+const DEV_DEFAULT_JWT_ACCESS_SECRET = 'dev_only_change_me_access_secret_key';
+const DEV_DEFAULT_JWT_REFRESH_SECRET = 'dev_only_change_me_refresh_secret_key';
+
+function isUnsafeSecretPlaceholder(value: string): boolean {
+  const lowered = value.trim().toLowerCase();
+  return lowered.startsWith('dev_only_') || lowered.startsWith('change_me_');
 }
 
 export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
@@ -79,6 +113,56 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     throw new Error(`Invalid environment configuration:\n${formattedIssues}`);
   }
 
+  if (parsed.data.NODE_ENV === 'production') {
+    const rawAccess = rawEnv['JWT_ACCESS_SECRET']?.trim() ?? '';
+    const rawRefresh = rawEnv['JWT_REFRESH_SECRET']?.trim() ?? '';
+    const secretErrors: string[] = [];
+
+    if (
+      !rawAccess ||
+      rawAccess === DEV_DEFAULT_JWT_ACCESS_SECRET ||
+      isUnsafeSecretPlaceholder(rawAccess)
+    ) {
+      secretErrors.push(
+        '- JWT_ACCESS_SECRET: An explicit non-placeholder secret is required in production',
+      );
+    }
+    if (
+      !rawRefresh ||
+      rawRefresh === DEV_DEFAULT_JWT_REFRESH_SECRET ||
+      isUnsafeSecretPlaceholder(rawRefresh)
+    ) {
+      secretErrors.push(
+        '- JWT_REFRESH_SECRET: An explicit non-placeholder secret is required in production',
+      );
+    }
+
+    if (secretErrors.length > 0) {
+      throw new Error(`Invalid environment configuration:\n${secretErrors.join('\n')}`);
+    }
+  }
+
+  if (parsed.data.NODE_ENV === 'production') {
+    const rawAccess = rawEnv['JWT_ACCESS_SECRET']?.trim() ?? '';
+    const rawRefresh = rawEnv['JWT_REFRESH_SECRET']?.trim() ?? '';
+    const secretErrors: string[] = [];
+
+    if (!rawAccess || rawAccess === DEV_DEFAULT_JWT_ACCESS_SECRET || isUnsafeSecretPlaceholder(rawAccess)) {
+      secretErrors.push(
+        '- JWT_ACCESS_SECRET: An explicit non-placeholder secret is required in production',
+      );
+    }
+    if (!rawRefresh || rawRefresh === DEV_DEFAULT_JWT_REFRESH_SECRET || isUnsafeSecretPlaceholder(rawRefresh)) {
+      secretErrors.push(
+        '- JWT_REFRESH_SECRET: An explicit non-placeholder secret is required in production',
+      );
+    }
+
+    if (secretErrors.length > 0) {
+      throw new Error(`Invalid environment configuration:\n${secretErrors.join('\n')}`);
+    }
+  }
+
   const corsOrigins = parseCorsOrigins(parsed.data.CORS_ORIGIN);
 
   return {
@@ -88,6 +172,12 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
     logLevel: parsed.data.LOG_LEVEL,
     corsOrigins,
     databaseUrl: parsed.data.DATABASE_URL,
+    rabbitmqUrl: parsed.data.RABBITMQ_URL,
+    rabbitmqExchange: parsed.data.RABBITMQ_EXCHANGE,
+    jwtAccessSecret: parsed.data.JWT_ACCESS_SECRET,
+    jwtRefreshSecret: parsed.data.JWT_REFRESH_SECRET,
+    jwtAccessTtlSeconds: parsed.data.JWT_ACCESS_TTL_SECONDS,
+    jwtRefreshTtlSeconds: parsed.data.JWT_REFRESH_TTL_SECONDS,
     isDevelopment: parsed.data.NODE_ENV === 'development',
     isTest: parsed.data.NODE_ENV === 'test',
     isProduction: parsed.data.NODE_ENV === 'production',

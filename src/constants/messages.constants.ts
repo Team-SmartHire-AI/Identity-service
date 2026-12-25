@@ -1,10 +1,24 @@
 export const RESPONSE_MESSAGES = {
+  HEALTH_OK: 'Service is healthy',
+  REGISTER_SUCCESS: 'Account created successfully',
+  LOGIN_SUCCESS: 'Signed in successfully',
   BAD_REQUEST: 'Invalid request data',
   VALIDATION_FAILED: 'Validation failed',
   INVALID_JSON: 'Malformed JSON in request body',
+  INVALID_CREDENTIALS: 'Invalid email or password',
+  ACCOUNT_SUSPENDED: 'Account is suspended',
+  EMAIL_ALREADY_EXISTS: 'An account with this email already exists',
   NOT_FOUND: 'Resource not found',
   INTERNAL_SERVER_ERROR: 'Internal server error',
   routeNotFound: (method: string, path: string): string => `Route ${method} ${path} not found`,
+} as const;
+
+export const VALIDATION_MESSAGES = {
+  FULL_NAME_REQUIRED: 'Full name is required',
+  FULL_NAME_MIN: 'Name must be at least 2 characters',
+  EMAIL_INVALID: 'Please enter a valid email address',
+  PASSWORD_REQUIRED: 'Password is required',
+  PASSWORD_STRENGTH: 'Password must be at least 8 characters and include a letter and a number',
 } as const;
 
 export const LOG_MESSAGES = {
@@ -22,4 +36,13 @@ export const LOG_MESSAGES = {
   MALFORMED_JSON: 'Malformed JSON request body',
   VALIDATION_FAILED: 'Validation failed',
   UNEXPECTED_ERROR: 'Unexpected internal server error',
+  POSTGRES_CONNECTED: 'PostgreSQL connection verified',
+  POSTGRES_POOL_ERROR: 'Unexpected PostgreSQL pool error',
+  POSTGRES_CLOSED: 'PostgreSQL connection pool closed',
+  RABBITMQ_CONNECTED: 'RabbitMQ connection and exchange initialized',
+  RABBITMQ_CONNECTION_ERROR: 'RabbitMQ connection error',
+  RABBITMQ_CONNECTION_CLOSED: 'RabbitMQ connection closed',
+  RABBITMQ_CHANNEL_ERROR: 'RabbitMQ channel error',
+  RABBITMQ_CLOSED: 'RabbitMQ connection closed gracefully',
+  AUTH_EVENT_PUBLISH_FAILED: 'Failed to publish auth domain event to RabbitMQ',
 } as const;

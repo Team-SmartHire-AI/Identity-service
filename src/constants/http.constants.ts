@@ -19,6 +19,12 @@ export const HTTP_HEADERS = {
   EXPIRES: 'Expires',
 } as const;
 
+export const AUTH_COOKIE_CONFIG = {
+  REFRESH_TOKEN_NAME: 'refreshToken',
+  PATH: '/api/v1/auth',
+  SAME_SITE: 'lax',
+} as const;
+
 export const CACHE_CONTROL_VALUES = {
   NO_STORE: 'no-store, no-cache, must-revalidate, proxy-revalidate',
   NO_CACHE: 'no-cache',
@@ -30,4 +36,8 @@ export const APP_LIMITS = {
   URLENCODED_BODY_LIMIT: '1mb',
   MAX_REQUEST_ID_LENGTH: 128,
   SHUTDOWN_TIMEOUT_MS: 10_000,
+} as const;
+
+export const HEALTH_STATUS_VALUES = {
+  UP: 'UP',
 } as const;
