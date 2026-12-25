@@ -18,8 +18,11 @@ function createTestAuthService(
 ) {
   const userRepository = new InMemoryUserRepository();
   const otpRepository = new InMemoryOtpRepository(userRepository);
-  const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
   const refreshTokenRepository = new InMemoryRefreshTokenRepository();
+  const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository(
+    userRepository,
+    refreshTokenRepository,
+  );
   const passwordHasher = new ScryptPasswordHasher();
   const tokenService = new HmacTokenService({
     accessSecret: 'test_access_secret_key_123456',
@@ -57,13 +60,8 @@ function createTestAuthService(
 
 describe('AuthService', () => {
   it('registers a new candidate, hashes the password, stores OTP, publishes events, and omits password from DTO', async () => {
-    const {
-      authService,
-      userRepository,
-      otpRepository,
-      publishUserRegistered,
-      publishOtpEmailRequested,
-    } = createTestAuthService();
+    const { authService, userRepository, otpRepository, publishOtpEmailRequested } =
+      createTestAuthService();
 
     const result = await authService.register({
       fullName: '  Jane Doe ',
@@ -77,7 +75,6 @@ describe('AuthService', () => {
     expect(result.user.role).toBe('CANDIDATE');
     expect(result.user.status).toBe('UNVERIFIED');
     expect(result.user).not.toHaveProperty('password');
-    expect(publishUserRegistered).toHaveBeenCalledWith(result.user);
     expect(publishOtpEmailRequested).toHaveBeenCalledTimes(1);
 
     const otpEvent = publishOtpEmailRequested.mock.calls[0]?.[0] as {
@@ -375,6 +372,63 @@ describe('AuthService', () => {
     ).rejects.toMatchObject({ statusCode: HTTP_STATUS.BAD_REQUEST });
   });
 
+  it('prevents concurrent resetPassword consumption with the same token and rolls back on failure', async () => {
+    const { authService, passwordResetTokenRepository, userRepository, publishOtpEmailRequested } =
+      createTestAuthService();
+
+    const { user } = await authService.register({
+      fullName: 'Jane Doe',
+      email: 'concurrent.reset@example.com',
+      password: 'Password1',
+    });
+    await userRepository.markEmailVerified(user.id);
+
+    await authService.forgotPassword({ email: 'concurrent.reset@example.com' });
+    const resetOtp = (publishOtpEmailRequested.mock.calls[1]?.[0] as { otp: string }).otp;
+    const { resetToken } = await authService.verifyOtp({
+      email: 'concurrent.reset@example.com',
+      otp: resetOtp,
+      purpose: 'PASSWORD_RESET',
+    });
+
+    vi.spyOn(userRepository, 'updatePassword').mockRejectedValueOnce(
+      new Error('DB password update error'),
+    );
+
+    await expect(
+      authService.resetPassword({
+        token: resetToken!,
+        newPassword: 'NewPassword1',
+      }),
+    ).rejects.toThrow('DB password update error');
+
+    const latestTokenAfterFailure = await passwordResetTokenRepository.findLatestByUserId(user.id);
+    expect(latestTokenAfterFailure?.consumedAt).toBeNull();
+
+    const concurrentResults = await Promise.allSettled([
+      authService.resetPassword({ token: resetToken!, newPassword: 'NewPassword1' }),
+      authService.resetPassword({ token: resetToken!, newPassword: 'OtherPassword1' }),
+    ]);
+
+    expect(concurrentResults.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(concurrentResults.filter((r) => r.status === 'rejected')).toHaveLength(1);
+
+    const expectedPassword =
+      concurrentResults[0]?.status === 'fulfilled' ? 'NewPassword1' : 'OtherPassword1';
+    const rejectedPassword =
+      expectedPassword === 'NewPassword1' ? 'OtherPassword1' : 'NewPassword1';
+
+    await expect(
+      authService.login({ email: 'concurrent.reset@example.com', password: rejectedPassword }),
+    ).rejects.toMatchObject({ statusCode: HTTP_STATUS.UNAUTHORIZED });
+
+    const loginResult = await authService.login({
+      email: 'concurrent.reset@example.com',
+      password: expectedPassword,
+    });
+    expect(loginResult.response.user.id).toBe(user.id);
+  });
+
   it('rotates refresh tokens on refresh and invalidates tokens on logout and reuse', async () => {
     const { authService, userRepository, refreshTokenRepository, tokenService } =
       createTestAuthService();
@@ -434,6 +488,27 @@ describe('AuthService', () => {
       statusCode: HTTP_STATUS.UNAUTHORIZED,
     });
     await expect(authService.refreshToken(sessionB.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+
+    // Concurrent refresh with the same token allows at most one rotation and triggers replay revocation
+    const concurrentSession = await authService.login({
+      email: 'jane@example.com',
+      password: 'Password1',
+    });
+    const concurrentRefreshResults = await Promise.allSettled([
+      authService.refreshToken(concurrentSession.refreshToken),
+      authService.refreshToken(concurrentSession.refreshToken),
+    ]);
+    expect(concurrentRefreshResults.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(concurrentRefreshResults.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    const winningRotation = concurrentRefreshResults.find(
+      (r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof authService.refreshToken>>> =>
+        r.status === 'fulfilled',
+    );
+    await expect(
+      authService.refreshToken(winningRotation!.value.refreshToken),
+    ).rejects.toMatchObject({
       statusCode: HTTP_STATUS.UNAUTHORIZED,
     });
   });

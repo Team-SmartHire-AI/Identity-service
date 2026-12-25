@@ -3,7 +3,10 @@ import type {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
 } from '../../src/models/refresh-token.model.js';
-import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
+import type {
+  IRefreshTokenRepository,
+  RotateRefreshTokenInput,
+} from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
 export class InMemoryRefreshTokenRepository
@@ -61,6 +64,36 @@ export class InMemoryRefreshTokenRepository
       updatedAt: new Date(),
     });
     return updated !== null;
+  }
+
+  public async rotateToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRecord | null> {
+    const existing = this.getAllSync().find(
+      (record) =>
+        record.tokenHash === input.currentTokenHash &&
+        record.userId === input.userId &&
+        record.revokedAt === null &&
+        record.expiresAt.getTime() > input.now.getTime(),
+    );
+    if (!existing) {
+      return null;
+    }
+
+    existing.revokedAt = new Date(input.now);
+    existing.replacedByTokenHash = input.nextTokenHash;
+    existing.updatedAt = new Date(input.now);
+
+    const nextRecord: RefreshTokenRecord = {
+      id: randomUUID(),
+      userId: input.userId,
+      tokenHash: input.nextTokenHash,
+      expiresAt: new Date(input.nextExpiresAt),
+      revokedAt: null,
+      replacedByTokenHash: null,
+      createdAt: new Date(input.now),
+      updatedAt: new Date(input.now),
+    };
+
+    return this.pushSync(nextRecord);
   }
 
   public async revokeAllForUser(userId: string, revokedAt: Date): Promise<number> {

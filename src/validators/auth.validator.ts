@@ -51,7 +51,7 @@ export const loginBodySchema = z.object({
   email: z.string().trim().toLowerCase().email(VALIDATION_MESSAGES.EMAIL_INVALID).max(255),
   password: z
     .string({ error: VALIDATION_MESSAGES.PASSWORD_REQUIRED })
-    .min(1, VALIDATION_MESSAGES.PASSWORD_REQUIRED)
+    .min(8, VALIDATION_MESSAGES.PASSWORD_REQUIRED)
     .max(20, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH),
 });
 

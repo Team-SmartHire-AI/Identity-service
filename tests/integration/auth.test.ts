@@ -41,8 +41,11 @@ test.describe('Authentication API (/api/v1/auth)', () => {
   test.beforeAll(async () => {
     userRepository = new InMemoryUserRepository();
     otpRepository = new InMemoryOtpRepository(userRepository);
-    passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
     refreshTokenRepository = new InMemoryRefreshTokenRepository();
+    passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository(
+      userRepository,
+      refreshTokenRepository,
+    );
     const app = createApp(
       createContainer({
         userRepository,

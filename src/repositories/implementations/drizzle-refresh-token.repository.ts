@@ -1,11 +1,14 @@
-import { and, eq, isNull, lte } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import { refreshTokens } from '../../db/schema/index.js';
 import type {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
 } from '../../models/refresh-token.model.js';
-import type { IRefreshTokenRepository } from '../interfaces/refresh-token.repository.interface.js';
+import type {
+  IRefreshTokenRepository,
+  RotateRefreshTokenInput,
+} from '../interfaces/refresh-token.repository.interface.js';
 
 export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
   constructor(private readonly db: Database) {}
@@ -86,6 +89,47 @@ export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
       .returning({ id: refreshTokens.id });
 
     return updated.length > 0;
+  }
+
+  public async rotateToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRecord | null> {
+    return this.db.transaction(async (tx) => {
+      const [revoked] = await tx
+        .update(refreshTokens)
+        .set({
+          revokedAt: input.now,
+          replacedByTokenHash: input.nextTokenHash,
+        })
+        .where(
+          and(
+            eq(refreshTokens.tokenHash, input.currentTokenHash),
+            eq(refreshTokens.userId, input.userId),
+            isNull(refreshTokens.revokedAt),
+            gt(refreshTokens.expiresAt, input.now),
+          ),
+        )
+        .returning({ id: refreshTokens.id });
+
+      if (!revoked) {
+        return null;
+      }
+
+      const [created] = await tx
+        .insert(refreshTokens)
+        .values({
+          userId: input.userId,
+          tokenHash: input.nextTokenHash,
+          expiresAt: input.nextExpiresAt,
+          revokedAt: null,
+          replacedByTokenHash: null,
+        })
+        .returning();
+
+      if (!created) {
+        throw new Error('PostgreSQL insert did not return a rotated refresh token record');
+      }
+
+      return created;
+    });
   }
 
   public async revokeAllForUser(userId: string, revokedAt: Date): Promise<number> {

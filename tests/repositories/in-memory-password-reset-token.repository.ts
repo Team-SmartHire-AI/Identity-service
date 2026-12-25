@@ -3,15 +3,30 @@ import type {
   CreatePasswordResetTokenInput,
   PasswordResetTokenRecord,
 } from '../../src/models/password-reset-token.model.js';
-import type { IPasswordResetTokenRepository } from '../../src/repositories/interfaces/password-reset-token.repository.interface.js';
+import type {
+  ConsumeAndResetPasswordInput,
+  IPasswordResetTokenRepository,
+} from '../../src/repositories/interfaces/password-reset-token.repository.interface.js';
+import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
+import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
 
 export class InMemoryPasswordResetTokenRepository
   extends BaseInMemoryRepository<PasswordResetTokenRecord, string>
   implements IPasswordResetTokenRepository
 {
-  constructor(initialData: readonly PasswordResetTokenRecord[] = []) {
-    super(initialData);
+  private readonly userRepository?: IUserRepository;
+  private readonly refreshTokenRepository?: IRefreshTokenRepository;
+
+  constructor(
+    userRepositoryOrInitialData?: IUserRepository | readonly PasswordResetTokenRecord[],
+    refreshTokenRepository?: IRefreshTokenRepository,
+  ) {
+    super(Array.isArray(userRepositoryOrInitialData) ? userRepositoryOrInitialData : []);
+    if (userRepositoryOrInitialData && !Array.isArray(userRepositoryOrInitialData)) {
+      this.userRepository = userRepositoryOrInitialData as IUserRepository;
+    }
+    this.refreshTokenRepository = refreshTokenRepository;
   }
 
   protected override clone(item: PasswordResetTokenRecord): PasswordResetTokenRecord {
@@ -78,7 +93,7 @@ export class InMemoryPasswordResetTokenRepository
   }
 
   public async consumeTokenIfValid(tokenId: string, consumedAt: Date): Promise<boolean> {
-    const existing = await this.findById(tokenId);
+    const existing = this.findByIdSync(tokenId);
     if (
       !existing ||
       existing.consumedAt !== null ||
@@ -87,11 +102,62 @@ export class InMemoryPasswordResetTokenRepository
       return false;
     }
 
-    const updated = await this.update(tokenId, {
-      consumedAt: new Date(consumedAt),
-      updatedAt: new Date(),
-    });
-    return updated !== null;
+    existing.consumedAt = new Date(consumedAt);
+    existing.updatedAt = new Date();
+    return true;
+  }
+
+  public async consumeAndResetPassword(input: ConsumeAndResetPasswordInput): Promise<boolean> {
+    const existing = this.findByIdSync(input.tokenId);
+    if (
+      !existing ||
+      existing.userId !== input.userId ||
+      existing.consumedAt !== null ||
+      existing.expiresAt.getTime() <= input.now.getTime() ||
+      !this.userRepository
+    ) {
+      return false;
+    }
+
+    const previousConsumedAt = existing.consumedAt;
+    existing.consumedAt = new Date(input.now);
+    existing.updatedAt = new Date(input.now);
+
+    let previousUser: Awaited<ReturnType<IUserRepository['findById']>> = null;
+    try {
+      previousUser = await this.userRepository.findById(input.userId);
+      if (!previousUser || previousUser.status === 'SUSPENDED') {
+        existing.consumedAt = previousConsumedAt;
+        existing.updatedAt = new Date();
+        return false;
+      }
+
+      const updatedUser = await this.userRepository.updatePassword(
+        input.userId,
+        input.hashedPassword,
+      );
+      if (!updatedUser) {
+        existing.consumedAt = previousConsumedAt;
+        existing.updatedAt = new Date();
+        return false;
+      }
+
+      if (previousUser.status === 'UNVERIFIED') {
+        await this.userRepository.markEmailVerified(input.userId);
+      }
+
+      await this.refreshTokenRepository?.revokeAllForUser(input.userId, input.now);
+      return true;
+    } catch (error) {
+      existing.consumedAt = previousConsumedAt;
+      existing.updatedAt = new Date();
+      if (previousUser) {
+        await this.userRepository
+          .update(input.userId, { password: previousUser.password, status: previousUser.status })
+          .catch(() => {});
+      }
+      throw error;
+    }
   }
 
   public async deleteExpired(referenceDate: Date): Promise<number> {

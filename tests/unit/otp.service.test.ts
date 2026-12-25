@@ -14,8 +14,11 @@ import { InMemoryUserRepository } from '../repositories/in-memory-user.repositor
 function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
   const userRepository = new InMemoryUserRepository();
   const otpRepository = new InMemoryOtpRepository(userRepository);
-  const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository();
   const refreshTokenRepository = new InMemoryRefreshTokenRepository();
+  const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository(
+    userRepository,
+    refreshTokenRepository,
+  );
   const passwordHasher = new ScryptPasswordHasher();
   const tokenService = new HmacTokenService({
     accessSecret: 'test_access_secret_key_123456',

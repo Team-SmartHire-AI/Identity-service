@@ -130,21 +130,17 @@ export class AuthService implements IAuthService {
     const nextTokenHash = this.tokenService.hashRefreshToken(nextRefreshToken);
     const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
 
-    const revoked = await this.refreshTokenRepository.revokeByTokenHash(
-      tokenHash,
-      now,
+    const rotated = await this.refreshTokenRepository.rotateToken({
+      userId: user.id,
+      currentTokenHash: tokenHash,
       nextTokenHash,
-    );
-    if (!revoked) {
+      nextExpiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
+      now,
+    });
+    if (!rotated) {
       await this.refreshTokenRepository.revokeAllForUser(user.id, now);
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
     }
-
-    await this.refreshTokenRepository.createToken({
-      userId: user.id,
-      tokenHash: nextTokenHash,
-      expiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
-    });
 
     return {
       response: {
@@ -323,21 +319,17 @@ export class AuthService implements IAuthService {
       throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
     }
 
-    const consumed = await this.passwordResetTokenRepository.consumeTokenIfValid(
-      tokenRecord.id,
+    const hashedPassword = await this.passwordHasher.hash(input.newPassword);
+    const resetApplied = await this.passwordResetTokenRepository.consumeAndResetPassword({
+      tokenId: tokenRecord.id,
+      userId: user.id,
+      hashedPassword,
       now,
-    );
-    if (!consumed) {
+    });
+
+    if (!resetApplied) {
       throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
     }
-
-    const hashedPassword = await this.passwordHasher.hash(input.newPassword);
-    await this.userRepository.updatePassword(user.id, hashedPassword);
-    if (user.status === 'UNVERIFIED') {
-      await this.userRepository.markEmailVerified(user.id);
-    }
-
-    await this.refreshTokenRepository.revokeAllForUser(user.id, now);
   }
 
   private async createAccount(input: {
@@ -364,14 +356,6 @@ export class AuthService implements IAuthService {
     const userDto = AuthMapper.toUserDto(createdUser);
 
     await this.issueAndStoreOtp(createdUser, 'EMAIL_VERIFICATION', 0);
-
-    if (this.authEventPublisher) {
-      try {
-        await this.authEventPublisher.publishUserRegistered(userDto);
-      } catch (err) {
-        logger.warn({ err, userId: userDto.id }, LOG_MESSAGES.AUTH_EVENT_PUBLISH_FAILED);
-      }
-    }
 
     return { user: userDto };
   }

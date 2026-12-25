@@ -1,11 +1,16 @@
 import { and, desc, eq, gt, isNull, lte } from 'drizzle-orm';
+import { RESPONSE_MESSAGES } from '../../constants/index.js';
 import type { Database } from '../../db/index.js';
-import { passwordResetTokens } from '../../db/schema/index.js';
+import { passwordResetTokens, refreshTokens, users } from '../../db/schema/index.js';
+import { AppError } from '../../errors/app.error.js';
 import type {
   CreatePasswordResetTokenInput,
   PasswordResetTokenRecord,
 } from '../../models/password-reset-token.model.js';
-import type { IPasswordResetTokenRepository } from '../interfaces/password-reset-token.repository.interface.js';
+import type {
+  ConsumeAndResetPasswordInput,
+  IPasswordResetTokenRepository,
+} from '../interfaces/password-reset-token.repository.interface.js';
 
 export class DrizzlePasswordResetTokenRepository implements IPasswordResetTokenRepository {
   constructor(private readonly db: Database) {}
@@ -115,6 +120,57 @@ export class DrizzlePasswordResetTokenRepository implements IPasswordResetTokenR
       .returning({ id: passwordResetTokens.id });
 
     return updated.length > 0;
+  }
+
+  public async consumeAndResetPassword(input: ConsumeAndResetPasswordInput): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [consumed] = await tx
+        .update(passwordResetTokens)
+        .set({ consumedAt: input.now })
+        .where(
+          and(
+            eq(passwordResetTokens.id, input.tokenId),
+            eq(passwordResetTokens.userId, input.userId),
+            isNull(passwordResetTokens.consumedAt),
+            gt(passwordResetTokens.expiresAt, input.now),
+          ),
+        )
+        .returning({ id: passwordResetTokens.id });
+
+      if (!consumed) {
+        return false;
+      }
+
+      const [existingUser] = await tx
+        .select({ id: users.id, status: users.status })
+        .from(users)
+        .where(eq(users.id, input.userId))
+        .limit(1);
+
+      if (!existingUser || existingUser.status === 'SUSPENDED') {
+        throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
+      }
+
+      const [updatedUser] = await tx
+        .update(users)
+        .set({
+          password: input.hashedPassword,
+          ...(existingUser.status === 'UNVERIFIED' ? { status: 'ACTIVE' as const } : {}),
+        })
+        .where(eq(users.id, input.userId))
+        .returning({ id: users.id });
+
+      if (!updatedUser) {
+        throw new Error('Failed to update user password during password reset');
+      }
+
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: input.now })
+        .where(and(eq(refreshTokens.userId, input.userId), isNull(refreshTokens.revokedAt)));
+
+      return true;
+    });
   }
 
   public async delete(id: string): Promise<boolean> {

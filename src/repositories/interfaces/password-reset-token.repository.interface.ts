@@ -4,6 +4,13 @@ import type {
 } from '../../models/password-reset-token.model.js';
 import type { IBaseRepository } from './base.repository.interface.js';
 
+export interface ConsumeAndResetPasswordInput {
+  tokenId: string;
+  userId: string;
+  hashedPassword: string;
+  now: Date;
+}
+
 export interface IPasswordResetTokenRepository extends IBaseRepository<
   PasswordResetTokenRecord,
   string
@@ -15,5 +22,6 @@ export interface IPasswordResetTokenRepository extends IBaseRepository<
   ): Promise<PasswordResetTokenRecord | null>;
   replaceUserToken(input: CreatePasswordResetTokenInput): Promise<PasswordResetTokenRecord>;
   consumeTokenIfValid(tokenId: string, consumedAt: Date): Promise<boolean>;
+  consumeAndResetPassword(input: ConsumeAndResetPasswordInput): Promise<boolean>;
   deleteExpired(referenceDate: Date): Promise<number>;
 }
