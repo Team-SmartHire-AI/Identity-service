@@ -40,11 +40,20 @@ export class InMemoryUserRepository
       name: input.name,
       email: normalizedEmail,
       password: input.password,
+      role: input.role ?? 'CANDIDATE',
       status: input.status ?? 'UNVERIFIED',
       createdAt: now,
       updatedAt: now,
     };
 
     return this.create(user);
+  }
+
+  public async markEmailVerified(id: string): Promise<User | null> {
+    const existing = await this.findById(id);
+    if (!existing || existing.status !== 'UNVERIFIED') {
+      return null;
+    }
+    return this.update(id, { status: 'ACTIVE' });
   }
 }

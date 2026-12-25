@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { publishRabbitMqEvent } from '../config/rabbitmq.js';
-import type { AuthUserDto } from '../dtos/auth.dto.js';
+import type { OtpRequestedEventDto } from '../dtos/auth.dto.js';
 import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.interface.js';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
@@ -11,21 +11,15 @@ function delay(ms: number): Promise<void> {
 }
 
 export class RabbitMqAuthEventPublisher implements IAuthEventPublisher {
-  public async publishUserRegistered(user: AuthUserDto): Promise<void> {
+  private async publishWithRetry(routingKey: string, eventPayload: unknown): Promise<void> {
     if (env.isTest) {
       return;
     }
 
-    const eventPayload = {
-      event: 'identity.user.registered',
-      timestamp: new Date().toISOString(),
-      data: user,
-    };
-
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAX_PUBLISH_ATTEMPTS; attempt += 1) {
       try {
-        await publishRabbitMqEvent('identity.user.registered', eventPayload);
+        await publishRabbitMqEvent(routingKey, eventPayload);
         return;
       } catch (err) {
         lastError = err;
@@ -36,5 +30,13 @@ export class RabbitMqAuthEventPublisher implements IAuthEventPublisher {
     }
 
     throw lastError;
+  }
+
+  public async publishOtpRequested(payload: OtpRequestedEventDto): Promise<void> {
+    await this.publishWithRetry('identity.user.otp_requested', {
+      event: 'identity.user.otp_requested',
+      timestamp: new Date().toISOString(),
+      data: payload,
+    });
   }
 }

@@ -7,11 +7,14 @@ export const userStatusEnum = pgEnum('user_status', [
   'INVITED',
 ]);
 
+export const userRoleEnum = pgEnum('user_role', ['CANDIDATE', 'RECRUITER', 'ADMIN']);
+
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: varchar('name', { length: 255 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   password: varchar('password', { length: 255 }).notNull(),
+  role: userRoleEnum('role').default('CANDIDATE').notNull(),
   status: userStatusEnum('status').default('UNVERIFIED').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true })

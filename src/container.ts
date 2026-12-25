@@ -2,7 +2,9 @@ import { env } from './config/env.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { HealthController } from './controllers/health.controller.js';
 import { db } from './db/index.js';
+import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository.js';
 import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository.js';
+import type { IOtpRepository } from './repositories/interfaces/otp.repository.interface.js';
 import type { IUserRepository } from './repositories/interfaces/user.repository.interface.js';
 import { AuthService } from './services/auth.service.js';
 import { HealthService } from './services/health.service.js';
@@ -19,6 +21,7 @@ export interface AppContainer {
   healthService: IHealthService;
   healthController: HealthController;
   userRepository: IUserRepository;
+  otpRepository: IOtpRepository;
   passwordHasher: IPasswordHasher;
   tokenService: ITokenService;
   authEventPublisher: IAuthEventPublisher;
@@ -33,6 +36,7 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
   const healthController = overrides.healthController ?? new HealthController(healthService);
 
   const userRepository = overrides.userRepository ?? new DrizzleUserRepository(db);
+  const otpRepository = overrides.otpRepository ?? new DrizzleOtpRepository(db);
   const passwordHasher = overrides.passwordHasher ?? new ScryptPasswordHasher();
   const tokenService =
     overrides.tokenService ??
@@ -45,13 +49,20 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
   const authEventPublisher = overrides.authEventPublisher ?? new RabbitMqAuthEventPublisher();
   const authService =
     overrides.authService ??
-    new AuthService(userRepository, passwordHasher, tokenService, authEventPublisher);
+    new AuthService(
+      userRepository,
+      otpRepository,
+      passwordHasher,
+      tokenService,
+      authEventPublisher,
+    );
   const authController = overrides.authController ?? new AuthController(authService);
 
   return {
     healthService,
     healthController,
     userRepository,
+    otpRepository,
     passwordHasher,
     tokenService,
     authEventPublisher,

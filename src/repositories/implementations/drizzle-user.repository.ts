@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { RESPONSE_MESSAGES } from '../../constants/index.js';
 import type { Database } from '../../db/index.js';
 import { users } from '../../db/schema/index.js';
@@ -46,6 +46,7 @@ export class DrizzleUserRepository implements IUserRepository {
       name: item.name,
       email: item.email,
       password: item.password,
+      role: item.role,
       status: item.status,
     });
   }
@@ -59,6 +60,7 @@ export class DrizzleUserRepository implements IUserRepository {
           name: input.name,
           email: normalizedEmail,
           password: input.password,
+          ...(input.role ? { role: input.role } : {}),
           ...(input.status ? { status: input.status } : {}),
         })
         .returning();
@@ -78,6 +80,15 @@ export class DrizzleUserRepository implements IUserRepository {
 
   public async update(id: string, data: Partial<User>): Promise<User | null> {
     const [updated] = await this.db.update(users).set(data).where(eq(users.id, id)).returning();
+    return updated ?? null;
+  }
+
+  public async markEmailVerified(id: string): Promise<User | null> {
+    const [updated] = await this.db
+      .update(users)
+      .set({ status: 'ACTIVE' })
+      .where(and(eq(users.id, id), eq(users.status, 'UNVERIFIED')))
+      .returning();
     return updated ?? null;
   }
 
