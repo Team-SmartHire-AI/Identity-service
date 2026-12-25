@@ -7,7 +7,7 @@ const { publishRabbitMqEventMock } = vi.hoisted(() => ({
 vi.mock('../../src/config/env.js', () => ({
   env: {
     isTest: false,
-    rabbitmqExchange: 'smarthire.Identity',
+    rabbitmqExchange: 'smarthire.identity',
   },
 }));
 

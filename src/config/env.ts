@@ -38,7 +38,7 @@ const envSchema = z.object({
     .refine((value) => value.startsWith('amqp://') || value.startsWith('amqps://'), {
       message: 'RABBITMQ_URL must be a valid AMQP connection string',
     }),
-  RABBITMQ_EXCHANGE: z.string().trim().min(1).default('smarthire.Identity'),
+  RABBITMQ_EXCHANGE: z.string().trim().min(1).default('smarthire.identity'),
   JWT_ACCESS_SECRET: z
     .string()
     .trim()
