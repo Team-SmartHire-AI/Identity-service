@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
+import { GOOGLE_OAUTH } from '../constants/index.js';
 import type { GoogleConfig } from '../config/env.js';
 import type { GoogleIdentity, IGoogleProvider } from './interfaces/google-auth.interface.js';
 
@@ -13,9 +14,7 @@ const claims = z.object({
 export class GoogleProvider implements IGoogleProvider {
   constructor(
     private readonly config: GoogleConfig,
-    private readonly keys: JWTVerifyGetKey = createRemoteJWKSet(
-      new URL('https://www.googleapis.com/oauth2/v3/certs'),
-    ),
+    private readonly keys: JWTVerifyGetKey = createRemoteJWKSet(new URL(GOOGLE_OAUTH.JWKS_URL)),
     private readonly request = fetch,
   ) {}
 
@@ -30,12 +29,12 @@ export class GoogleProvider implements IGoogleProvider {
       code_challenge: challenge,
       code_challenge_method: 'S256',
     });
-    return 'https://accounts.google.com/o/oauth2/v2/auth?' + query.toString();
+    return `${GOOGLE_OAUTH.AUTHORIZATION_URL}?${query}`;
   }
 
   async exchange(code: string, verifier: string, nonce: string): Promise<GoogleIdentity> {
     const { clientId, clientSecret, redirectUri } = this.config;
-    const response = await this.request('https://oauth2.googleapis.com/token', {
+    const response = await this.request(GOOGLE_OAUTH.TOKEN_URL, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(10000),
@@ -51,7 +50,7 @@ export class GoogleProvider implements IGoogleProvider {
     if (!response.ok) throw new Error('Google exchange failed');
     const { id_token } = z.object({ id_token: z.string() }).parse(await response.json());
     const { payload } = await jwtVerify(id_token, this.keys, {
-      issuer: ['https://accounts.google.com', 'accounts.google.com'],
+      issuer: [...GOOGLE_OAUTH.ISSUERS],
       audience: clientId,
       algorithms: ['RS256'],
       requiredClaims: ['exp', 'iat', 'sub'],
