@@ -144,7 +144,7 @@ describe('AuthService', () => {
     });
   });
 
-  it('resends OTP after cooldown, publishes new OTP event, and invalidates previous OTP', async () => {
+  it('resends OTP after cooldown with non-enumerable cooldown handling and invalidates previous OTP', async () => {
     const { authService, otpRepository, publishOtpEmailRequested } = createTestAuthService();
 
     const { user } = await authService.register({
@@ -155,9 +155,14 @@ describe('AuthService', () => {
 
     const firstOtp = (publishOtpEmailRequested.mock.calls[0]?.[0] as { otp: string }).otp;
 
-    await expect(authService.resendOtp({ email: 'jane@example.com' })).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
-    });
+    // Resend during cooldown resolves uniformly without issuing or publishing a duplicate OTP
+    await expect(authService.resendOtp({ email: 'jane@example.com' })).resolves.toBeUndefined();
+    expect(publishOtpEmailRequested).toHaveBeenCalledTimes(1);
+
+    // Unregistered email resolves identically with comparable timing
+    const tUnknownStart = Date.now();
+    await expect(authService.resendOtp({ email: 'missing@example.com' })).resolves.toBeUndefined();
+    expect(Date.now() - tUnknownStart).toBeGreaterThanOrEqual(15);
 
     const firstRecord = await otpRepository.findLatestByUserId(user.id);
     expect(firstRecord).not.toBeNull();

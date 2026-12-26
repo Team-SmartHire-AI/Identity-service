@@ -33,16 +33,22 @@ import type { IAuthService, LogoutParams } from './interfaces/auth.service.inter
 import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
 import type { ITokenService } from './interfaces/token.service.interface.js';
 
-const TEST_MIN_FORGOT_PASSWORD_MS = 20;
+const TEST_MIN_RECOVERY_RESPONSE_MS = 20;
 
-async function ensureMinimumResponseDuration(
-  startedAtNs: bigint,
-  minimumDurationMs: number,
-): Promise<void> {
-  const elapsedMs = Number(process.hrtime.bigint() - startedAtNs) / 1_000_000;
-  const remainingMs = minimumDurationMs - elapsedMs;
-  if (remainingMs > 0) {
-    await new Promise((resolve) => setTimeout(resolve, Math.ceil(remainingMs)));
+async function withMinimumResponseDuration<T>(operation: () => Promise<T>): Promise<T> {
+  const startedAtNs = process.hrtime.bigint();
+  const minimumDurationMs = env.isTest
+    ? TEST_MIN_RECOVERY_RESPONSE_MS
+    : APP_LIMITS.FORGOT_PASSWORD_MIN_RESPONSE_MS;
+
+  try {
+    return await operation();
+  } finally {
+    const elapsedMs = Number(process.hrtime.bigint() - startedAtNs) / 1_000_000;
+    const remainingMs = minimumDurationMs - elapsedMs;
+    if (remainingMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, Math.ceil(remainingMs)));
+    }
   }
 }
 
@@ -295,35 +301,29 @@ export class AuthService implements IAuthService {
   }
 
   public async resendOtp(input: ResendOtpRequestDto): Promise<void> {
-    const purpose: OtpPurpose = input.purpose ?? 'EMAIL_VERIFICATION';
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const user = await this.userRepository.findByEmail(normalizedEmail);
+    await withMinimumResponseDuration(async () => {
+      const purpose: OtpPurpose = input.purpose ?? 'EMAIL_VERIFICATION';
+      const normalizedEmail = input.email.trim().toLowerCase();
+      const user = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (!user || user.status === 'SUSPENDED') {
-      if (purpose === 'PASSWORD_RESET') {
+      if (
+        !user ||
+        user.status === 'SUSPENDED' ||
+        (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED')
+      ) {
+        // Match OTP hashing work and return identically to prevent account enumeration
         hashOtp('000000', env.otpHmacSecret);
         return;
       }
-      if (user?.status === 'SUSPENDED') {
-        throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
-      }
-      return;
-    }
 
-    if (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED') {
-      throw AppError.badRequest(RESPONSE_MESSAGES.ACCOUNT_NOT_PENDING_VERIFICATION);
-    }
-
-    await this.issueAndStoreOtp(user, purpose, env.otpResendCooldownSeconds);
+      await this.issueAndStoreOtp(user, purpose, env.otpResendCooldownSeconds, {
+        suppressCooldownError: true,
+      });
+    });
   }
 
   public async forgotPassword(input: ForgotPasswordRequestDto): Promise<void> {
-    const startedAt = process.hrtime.bigint();
-    const minDurationMs = env.isTest
-      ? TEST_MIN_FORGOT_PASSWORD_MS
-      : APP_LIMITS.FORGOT_PASSWORD_MIN_RESPONSE_MS;
-
-    try {
+    await withMinimumResponseDuration(async () => {
       const normalizedEmail = input.email.trim().toLowerCase();
       const user = await this.userRepository.findByEmail(normalizedEmail);
 
@@ -336,9 +336,7 @@ export class AuthService implements IAuthService {
       await this.issueAndStoreOtp(user, 'PASSWORD_RESET', env.otpResendCooldownSeconds, {
         suppressCooldownError: true,
       });
-    } finally {
-      await ensureMinimumResponseDuration(startedAt, minDurationMs);
-    }
+    });
   }
 
   public async resetPassword(input: ResetPasswordRequestDto): Promise<void> {

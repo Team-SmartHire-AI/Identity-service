@@ -5,7 +5,7 @@ export const RESPONSE_MESSAGES = {
   REFRESH_SUCCESS: 'Access token refreshed successfully',
   LOGOUT_SUCCESS: 'Logged out successfully',
   OTP_VERIFIED_SUCCESS: 'OTP verified successfully',
-  OTP_RESEND_SUCCESS: 'A new verification code has been sent',
+  OTP_RESEND_SUCCESS: 'If an eligible account exists, a new verification code has been sent',
   FORGOT_PASSWORD_SUCCESS:
     'If an account with that email exists, a verification code has been sent',
   PASSWORD_RESET_SUCCESS: 'Password has been reset successfully',

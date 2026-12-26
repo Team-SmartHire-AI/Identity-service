@@ -218,7 +218,14 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     const cooldownRes = await apiContext.post(RESEND_OTP_PATH, {
       data: { email },
     });
-    expect(cooldownRes.status()).toBe(HTTP_STATUS.TOO_MANY_REQUESTS);
+    const cooldownBody = (await cooldownRes.json()) as {
+      success: boolean;
+      message: string;
+    };
+    expect(cooldownRes.status()).toBe(HTTP_STATUS.OK);
+    expect(cooldownBody.success).toBe(true);
+    expect(cooldownBody.message).toBe(RESPONSE_MESSAGES.OTP_RESEND_SUCCESS);
+    expect(publishedOtpEvents.filter((item) => item.email === email)).toHaveLength(1);
 
     const firstRecord = await otpRepository.findLatestByUserId(registerBody.data.user.id);
     await otpRepository.update(firstRecord!.id, {

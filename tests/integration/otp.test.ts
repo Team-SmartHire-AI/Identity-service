@@ -144,7 +144,13 @@ test.describe('Email OTP Verification API (/api/v1/auth)', () => {
           email: 'nonexistent@acmecorp.com',
         },
       });
+      const unknownResendBody = (await unknownResend.json()) as {
+        success: boolean;
+        message: string;
+      };
       expect(unknownResend.status()).toBe(HTTP_STATUS.OK);
+      expect(unknownResendBody.success).toBe(true);
+      expect(unknownResendBody.message).toBe(RESPONSE_MESSAGES.OTP_RESEND_SUCCESS);
     });
   });
 });

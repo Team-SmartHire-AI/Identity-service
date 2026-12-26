@@ -228,63 +228,54 @@ describe('AuthService Email OTP Verification', () => {
     });
   });
 
-  it('resends OTP atomically, invalidates previous OTP, and enforces resend cooldown including concurrent requests', async () => {
-    vi.useFakeTimers();
-    try {
-      const baseTime = new Date('2026-01-01T00:00:00.000Z');
-      vi.setSystemTime(baseTime);
+  it('resends OTP atomically, invalidates previous OTP, and suppresses duplicate OTPs during cooldown or concurrency', async () => {
+    const { authService, otpRepository, publisher } = createOtpTestContext();
 
-      const { authService, otpRepository } = createOtpTestContext();
+    const registered = await authService.registerRecruiter({
+      companyName: 'Acme Corp',
+      email: 'resend@acmecorp.com',
+      password: 'Password@123',
+    });
 
-      const registered = await authService.registerRecruiter({
-        companyName: 'Acme Corp',
-        email: 'resend@acmecorp.com',
-        password: 'Password@123',
-      });
+    const firstRecord = await otpRepository.replaceUserOtpWithCooldown(
+      {
+        userId: registered.user.id,
+        otpHash: hashOtp('111111', env.otpHmacSecret),
+        expiresAt: new Date(Date.now() + 300_000),
+      },
+      0,
+    );
 
-      const firstRecord = await otpRepository.replaceUserOtpWithCooldown(
-        {
-          userId: registered.user.id,
-          otpHash: hashOtp('111111', env.otpHmacSecret),
-          expiresAt: new Date(Date.now() + 300_000),
-        },
-        0,
-      );
+    const publishMock = publisher.publishOtpEmailRequested as ReturnType<typeof vi.fn>;
+    const callsBeforeCooldown = publishMock.mock.calls.length;
 
-      await expect(authService.resendOtp({ email: 'resend@acmecorp.com' })).rejects.toMatchObject({
-        statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
-        message: RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN,
-      });
+    await expect(authService.resendOtp({ email: 'resend@acmecorp.com' })).resolves.toBeUndefined();
+    expect(publishMock).toHaveBeenCalledTimes(callsBeforeCooldown);
+    expect((await otpRepository.findLatestByUserId(registered.user.id))?.id).toBe(firstRecord!.id);
 
-      vi.setSystemTime(new Date(baseTime.getTime() + (env.otpResendCooldownSeconds + 1) * 1000));
-
-      const concurrentResults = await Promise.allSettled([
-        authService.resendOtp({ email: 'resend@acmecorp.com' }),
-        authService.resendOtp({ email: 'resend@acmecorp.com' }),
-      ]);
-
-      const fulfilled = concurrentResults.filter((r) => r.status === 'fulfilled');
-      const rejected = concurrentResults.filter((r) => r.status === 'rejected');
-      expect(fulfilled).toHaveLength(1);
-      expect(rejected).toHaveLength(1);
-      if (rejected[0]?.status === 'rejected') {
-        expect(rejected[0].reason).toMatchObject({
-          statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
-          message: RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN,
-        });
+    const pastCreatedAt = new Date(Date.now() - (env.otpResendCooldownSeconds + 5) * 1000);
+    for (const record of await otpRepository.findAll()) {
+      if (record.userId === registered.user.id) {
+        await otpRepository.update(record.id, { createdAt: pastCreatedAt });
       }
-
-      const latestAfterResend = await otpRepository.findLatestByUserId(registered.user.id);
-      expect(latestAfterResend?.id).not.toBe(firstRecord!.id);
-
-      await expect(
-        authService.verifyOtp({ email: 'resend@acmecorp.com', otp: '111111' }),
-      ).rejects.toMatchObject({
-        statusCode: HTTP_STATUS.BAD_REQUEST,
-      });
-    } finally {
-      vi.useRealTimers();
     }
+
+    const concurrentResults = await Promise.allSettled([
+      authService.resendOtp({ email: 'resend@acmecorp.com' }),
+      authService.resendOtp({ email: 'resend@acmecorp.com' }),
+    ]);
+
+    expect(concurrentResults.every((r) => r.status === 'fulfilled')).toBe(true);
+    expect(publishMock).toHaveBeenCalledTimes(callsBeforeCooldown + 1);
+
+    const latestAfterResend = await otpRepository.findLatestByUserId(registered.user.id);
+    expect(latestAfterResend?.id).not.toBe(firstRecord!.id);
+
+    await expect(
+      authService.verifyOtp({ email: 'resend@acmecorp.com', otp: '111111' }),
+    ).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.BAD_REQUEST,
+    });
   });
 
   it('handles event-publishing failures without failing registration and cleans up expired OTPs', async () => {
