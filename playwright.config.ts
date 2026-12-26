@@ -1,6 +1,5 @@
+import './tests/setup-env.js';
 import { defineConfig } from '@playwright/test';
-
-process.env['NODE_ENV'] ??= 'test';
 
 export default defineConfig({
   testDir: './tests/integration',
