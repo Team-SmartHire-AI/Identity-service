@@ -1,4 +1,4 @@
-import type { IBaseRepository } from '../interfaces/base.repository.interface.js';
+import type { IBaseRepository } from '../../src/repositories/interfaces/base.repository.interface.js';
 
 export abstract class BaseInMemoryRepository<
   T extends { id: ID },
@@ -11,6 +11,20 @@ export abstract class BaseInMemoryRepository<
   }
 
   protected abstract clone(item: T): T;
+
+  protected getAllSync(): T[] {
+    return this.items;
+  }
+
+  protected findByIdSync(id: ID): T | undefined {
+    return this.items.find((item) => item.id === id);
+  }
+
+  protected pushSync(item: T): T {
+    const cloned = this.clone(item);
+    this.items.push(cloned);
+    return this.clone(cloned);
+  }
 
   public async findAll(): Promise<T[]> {
     return this.items.map((item) => this.clone(item));

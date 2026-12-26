@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { integer, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const userStatusEnum = pgEnum('user_status', [
   'ACTIVE',
@@ -16,6 +16,7 @@ export const users = pgTable('users', {
   password: varchar('password', { length: 255 }).notNull(),
   role: userRoleEnum('role').default('CANDIDATE').notNull(),
   status: userStatusEnum('status').default('UNVERIFIED').notNull(),
+  tokenVersion: integer('token_version').default(1).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .defaultNow()

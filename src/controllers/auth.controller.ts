@@ -2,16 +2,34 @@ import type { Request, Response } from 'express';
 import { env } from '../config/env.js';
 import { AUTH_COOKIE_CONFIG, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
 import type {
+  ForgotPasswordRequestDto,
   LoginRequestDto,
-  RecruiterRegisterRequestDto,
+  LogoutRequestDto,
   RegisterRequestDto,
   ResendOtpRequestDto,
+  ResetPasswordRequestDto,
+  RecruiterRegisterRequestDto,
   VerifyOtpRequestDto,
 } from '../dtos/auth.dto.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
+import type { IAuthController } from './interfaces/auth.controller.interface.js';
 import { sendSuccess } from '../utils/api-response.js';
+import { extractCookieValue } from '../utils/request.util.js';
 
-export class AuthController {
+function extractBearerToken(authorizationHeader: string | undefined): string | null {
+  if (!authorizationHeader) {
+    return null;
+  }
+
+  const [scheme, token] = authorizationHeader.trim().split(/\s+/, 2);
+  if (scheme?.toLowerCase() !== 'bearer' || !token) {
+    return null;
+  }
+
+  return token;
+}
+
+export class AuthController implements IAuthController {
   constructor(private readonly authService: IAuthService) {}
 
   public readonly register = async (req: Request, res: Response): Promise<void> => {
@@ -20,7 +38,9 @@ export class AuthController {
   };
 
   public readonly registerRecruiter = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.authService.registerRecruiter(req.body as RecruiterRegisterRequestDto,);
+    const result = await this.authService.registerRecruiter(
+      req.body as RecruiterRegisterRequestDto,
+    );
     sendSuccess(res, HTTP_STATUS.CREATED, RESPONSE_MESSAGES.REGISTER_SUCCESS, result);
   };
 
@@ -36,15 +56,61 @@ export class AuthController {
 
   public readonly login = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.login(req.body as LoginRequestDto);
+    this.setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.LOGIN_SUCCESS, result.response);
+  };
 
-    res.cookie(AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME, result.refreshToken, {
+  public readonly refresh = async (req: Request, res: Response): Promise<void> => {
+    const refreshToken = extractCookieValue(
+      req.header('cookie'),
+      AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME,
+    );
+    const result = await this.authService.refreshToken(refreshToken);
+    this.setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.REFRESH_SUCCESS, result.response);
+  };
+
+  public readonly logout = async (req: Request, res: Response): Promise<void> => {
+    const refreshToken = extractCookieValue(
+      req.header('cookie'),
+      AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME,
+    );
+    const accessToken = extractBearerToken(req.header('authorization'));
+    const body = req.body as LogoutRequestDto | undefined;
+
+    await this.authService.logout({
+      refreshToken,
+      accessToken,
+      allSessions: Boolean(body?.allSessions),
+    });
+
+    res.clearCookie(AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME, {
       httpOnly: true,
       secure: env.isProduction,
       sameSite: AUTH_COOKIE_CONFIG.SAME_SITE,
       path: AUTH_COOKIE_CONFIG.PATH,
-      maxAge: result.refreshTokenMaxAgeMs,
     });
 
-    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.LOGIN_SUCCESS, result.response);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.LOGOUT_SUCCESS, null);
   };
+
+  public readonly forgotPassword = async (req: Request, res: Response): Promise<void> => {
+    await this.authService.forgotPassword(req.body as ForgotPasswordRequestDto);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.FORGOT_PASSWORD_SUCCESS, null);
+  };
+
+  public readonly resetPassword = async (req: Request, res: Response): Promise<void> => {
+    await this.authService.resetPassword(req.body as ResetPasswordRequestDto);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.PASSWORD_RESET_SUCCESS, null);
+  };
+
+  private setRefreshTokenCookie(res: Response, refreshToken: string, maxAge: number): void {
+    res.cookie(AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME, refreshToken, {
+      httpOnly: true,
+      secure: env.isProduction,
+      sameSite: AUTH_COOKIE_CONFIG.SAME_SITE,
+      path: AUTH_COOKIE_CONFIG.PATH,
+      maxAge,
+    });
+  }
 }

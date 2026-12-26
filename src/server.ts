@@ -3,7 +3,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { closePostgresPool } from './config/postgres.js';
-import { closeRabbitMq } from './config/rabbitmq.js';
+import { closeRabbitMq, connectRabbitMq } from './config/rabbitmq.js';
 import { APP_LIMITS, LOG_MESSAGES } from './constants/index.js';
 
 const app = createApp();
@@ -72,6 +72,12 @@ server.listen(env.port, () => {
     },
     LOG_MESSAGES.SERVER_STARTED,
   );
+
+  if (!env.isTest) {
+    void connectRabbitMq().catch((err: unknown) => {
+      logger.warn({ err }, LOG_MESSAGES.RABBITMQ_STARTUP_CONNECT_FAILED);
+    });
+  }
 });
 
 process.on('SIGINT', () => gracefulShutdown('SIGINT', 0));

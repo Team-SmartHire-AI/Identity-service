@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSanitizedRequestPath } from '../../src/utils/request.util.js';
+import { extractCookieValue, getSanitizedRequestPath } from '../../src/utils/request.util.js';
 
 describe('getSanitizedRequestPath', () => {
   it('strips query parameters from originalUrl', () => {
@@ -40,5 +40,17 @@ describe('getSanitizedRequestPath', () => {
     });
 
     expect(result).toBe('/');
+  });
+});
+
+describe('extractCookieValue', () => {
+  it('extracts and decodes the matching cookie value cleanly', () => {
+    const header = 'sessionHint=abc; refreshToken=token%2Evalue%2E123; theme=dark';
+    expect(extractCookieValue(header, 'refreshToken')).toBe('token.value.123');
+  });
+
+  it('returns null when cookie header is missing or cookie does not exist', () => {
+    expect(extractCookieValue(undefined, 'refreshToken')).toBeNull();
+    expect(extractCookieValue('other=123', 'refreshToken')).toBeNull();
   });
 });

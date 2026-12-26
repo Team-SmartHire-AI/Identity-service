@@ -16,8 +16,8 @@ import {
 } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
 import { AppError } from '../../src/errors/app.error.js';
-import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
-import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
 import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
 
 const RECRUITER_REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RECRUITER_REGISTER}`;
@@ -164,6 +164,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
       },
       update: async () => null,
       markEmailVerified: async () => null,
+      updatePassword: async () => null,
       delete: async () => false,
     };
 
@@ -192,20 +193,24 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
       },
       update: async () => null,
       markEmailVerified: async () => null,
+      updatePassword: async () => null,
       delete: async () => false,
     };
 
-    await withTestServer(createApp(createContainer({ userRepository: failingRepo })), async (ctx) => {
-      const res = await ctx.post(RECRUITER_REGISTER_PATH, {
-        data: {
-          companyName: 'Acme Corp',
-          email: 'hr@acmecorp.com',
-          password: 'Password@123',
-        },
-      });
-      const body = await res.json();
-      expect(res.status()).toBe(HTTP_STATUS.INTERNAL_SERVER_ERROR);
-      expect(JSON.stringify(body)).not.toContain('Postgres secret connection error');
-    });
+    await withTestServer(
+      createApp(createContainer({ userRepository: failingRepo })),
+      async (ctx) => {
+        const res = await ctx.post(RECRUITER_REGISTER_PATH, {
+          data: {
+            companyName: 'Acme Corp',
+            email: 'hr@acmecorp.com',
+            password: 'Password@123',
+          },
+        });
+        const body = await res.json();
+        expect(res.status()).toBe(HTTP_STATUS.INTERNAL_SERVER_ERROR);
+        expect(JSON.stringify(body)).not.toContain('Postgres secret connection error');
+      },
+    );
   });
 });

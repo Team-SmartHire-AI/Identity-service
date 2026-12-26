@@ -1,8 +1,15 @@
 import { env } from './config/env.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { HealthController } from './controllers/health.controller.js';
+import type { IAuthController } from './controllers/interfaces/auth.controller.interface.js';
+import type { IHealthController } from './controllers/interfaces/health.controller.interface.js';
 import { db } from './db/index.js';
 import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository.js';
+import { DrizzlePasswordResetTokenRepository } from './repositories/implementations/drizzle-password-reset-token.repository.js';
+import { DrizzleRefreshTokenRepository } from './repositories/implementations/drizzle-refresh-token.repository.js';
+
+import type { IPasswordResetTokenRepository } from './repositories/interfaces/password-reset-token.repository.interface.js';
+import type { IRefreshTokenRepository } from './repositories/interfaces/refresh-token.repository.interface.js';
 import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository.js';
 import type { IOtpRepository } from './repositories/interfaces/otp.repository.interface.js';
 import type { IUserRepository } from './repositories/interfaces/user.repository.interface.js';
@@ -19,14 +26,16 @@ import { HmacTokenService } from './services/token.service.js';
 
 export interface AppContainer {
   healthService: IHealthService;
-  healthController: HealthController;
+  healthController: IHealthController;
   userRepository: IUserRepository;
   otpRepository: IOtpRepository;
+  passwordResetTokenRepository: IPasswordResetTokenRepository;
+  refreshTokenRepository: IRefreshTokenRepository;
   passwordHasher: IPasswordHasher;
   tokenService: ITokenService;
   authEventPublisher: IAuthEventPublisher;
   authService: IAuthService;
-  authController: AuthController;
+  authController: IAuthController;
 }
 
 export type ContainerOverrides = Partial<AppContainer>;
@@ -37,6 +46,10 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
 
   const userRepository = overrides.userRepository ?? new DrizzleUserRepository(db);
   const otpRepository = overrides.otpRepository ?? new DrizzleOtpRepository(db);
+  const passwordResetTokenRepository =
+    overrides.passwordResetTokenRepository ?? new DrizzlePasswordResetTokenRepository(db);
+  const refreshTokenRepository =
+    overrides.refreshTokenRepository ?? new DrizzleRefreshTokenRepository(db);
   const passwordHasher = overrides.passwordHasher ?? new ScryptPasswordHasher();
   const tokenService =
     overrides.tokenService ??
@@ -52,6 +65,8 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
     new AuthService(
       userRepository,
       otpRepository,
+      passwordResetTokenRepository,
+      refreshTokenRepository,
       passwordHasher,
       tokenService,
       authEventPublisher,
@@ -63,6 +78,8 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
     healthController,
     userRepository,
     otpRepository,
+    passwordResetTokenRepository,
+    refreshTokenRepository,
     passwordHasher,
     tokenService,
     authEventPublisher,

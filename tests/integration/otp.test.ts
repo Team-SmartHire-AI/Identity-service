@@ -16,8 +16,8 @@ import {
   RESPONSE_MESSAGES,
 } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
-import { InMemoryOtpRepository } from '../../src/repositories/implementations/in-memory-otp.repository.js';
-import { InMemoryUserRepository } from '../../src/repositories/implementations/in-memory-user.repository.js';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
 import { hashOtp } from '../../src/utils/otp.util.js';
 
 const RECRUITER_REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RECRUITER_REGISTER}`;
@@ -117,10 +117,11 @@ test.describe('Email OTP Verification API (/api/v1/auth)', () => {
   });
 
   test('returns 400 VALIDATION_ERROR for malformed OTP payload and generic 200 for unknown resend email', async () => {
+    const userRepository = new InMemoryUserRepository();
     const app = createApp(
       createContainer({
-        userRepository: new InMemoryUserRepository(),
-        otpRepository: new InMemoryOtpRepository(),
+        userRepository,
+        otpRepository: new InMemoryOtpRepository(userRepository),
       }),
     );
 
@@ -143,7 +144,13 @@ test.describe('Email OTP Verification API (/api/v1/auth)', () => {
           email: 'nonexistent@acmecorp.com',
         },
       });
+      const unknownResendBody = (await unknownResend.json()) as {
+        success: boolean;
+        message: string;
+      };
       expect(unknownResend.status()).toBe(HTTP_STATUS.OK);
+      expect(unknownResendBody.success).toBe(true);
+      expect(unknownResendBody.message).toBe(RESPONSE_MESSAGES.OTP_RESEND_SUCCESS);
     });
   });
 });

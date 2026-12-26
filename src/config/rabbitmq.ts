@@ -45,8 +45,17 @@ export async function connectRabbitMq(): Promise<ConfirmChannel> {
       channel.on('close', () => {
         activeChannel = null;
       });
+      channel.on('return', (msg) => {
+        logger.warn(
+          {
+            exchange: msg.fields.exchange,
+            routingKey: msg.fields.routingKey,
+          },
+          LOG_MESSAGES.RABBITMQ_MESSAGE_RETURNED,
+        );
+      });
 
-      await channel.assertExchange(env.rabbitmqExchange, 'topic', { durable: true });
+      await channel.assertExchange(env.rabbitmqExchange, 'direct', { durable: true });
 
       activeConnection = connection;
       activeChannel = channel;
@@ -75,7 +84,7 @@ export async function getRabbitMqChannel(): Promise<ConfirmChannel> {
 }
 
 /**
- * Publish a persistent JSON domain event to the configured RabbitMQ topic exchange.
+ * Publish a persistent JSON domain event to the configured RabbitMQ direct exchange.
  */
 export async function publishRabbitMqEvent<TPayload>(
   routingKey: string,
@@ -86,8 +95,9 @@ export async function publishRabbitMqEvent<TPayload>(
   const body = Buffer.from(JSON.stringify(payload), 'utf8');
 
   channel.publish(env.rabbitmqExchange, routingKey, body, {
-    contentType: 'application/json',
     persistent: true,
+    contentType: 'application/json',
+    mandatory: true,
     ...options,
   });
 
