@@ -30,3 +30,19 @@ Fill in both credentials. Leaving both empty disables the two Google endpoints (
 Use same-site HTTPS frontend and API origins with no paths. Register the public API origin followed by /api/v1/auth/google/callback. Keep callback queries and cookies out of proxy logs. The Google endpoints share a per-process limit of 30 requests per IP per minute. The app trusts one proxy hop, so restrict direct access and have the proxy overwrite forwarded IP headers. Enforce a shared limit at the gateway when running multiple replicas.
 
 See [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) and [OWASP OAuth guidance](https://cheatsheetseries.owasp.org/cheatsheets/OAuth2_Cheat_Sheet.html).
+
+## CI with PostgreSQL and RabbitMQ
+
+The pinned Common workflow runs `npm test`. In GitHub Actions this starts an isolated
+Docker Compose project with PostgreSQL and RabbitMQ on dynamically assigned loopback
+ports. Each job generates fresh database, broker and signing credentials. CI applies
+the Drizzle migrations and runs the authentication services in production mode against
+these instances. It reads the OTP from the actual RabbitMQ event, verifies the account,
+and checks login, refresh rotation and logout. Google account and session persistence
+use the real database with a simulated Google exchange.
+
+The unit and HTTP suites run next. Compose removes the containers and volumes on exit.
+CI requires no production secrets or customer records. To reproduce this locally with
+Docker Compose v2, use `GITHUB_ACTIONS=true npm test` in a clean checkout without a
+local .env. Ordinary local `npm test` uses the configured environment and requires
+DATABASE_URL and RABBITMQ_URL.

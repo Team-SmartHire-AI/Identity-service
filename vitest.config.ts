@@ -1,4 +1,3 @@
-import './tests/setup-env.js';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   ci:
+    # Common invokes npm test, which provisions the isolated services in tests/run.ts.
     uses: Team-SmartHire-AI/Common/.github/workflows/reusable-ci.yml@c71d8a1b934c19400612664c3d7ef56fd1c76671
     with:
       docker-build: true
