@@ -59,6 +59,20 @@ describe('Google OIDC', () => {
     const { provider } = await providerWith({}, true);
     await expect(provider.exchange('code', 'verifier', 'browser')).rejects.toThrow();
   });
+  it('builds the registered callback from the public Identity origin', () => {
+    const settings = parseEnv({
+      DATABASE_URL: 'postgresql://localhost/test',
+      RABBITMQ_URL: 'amqp://localhost',
+      GOOGLE_CLIENT_ID: config.clientId,
+      GOOGLE_CLIENT_SECRET: config.clientSecret,
+      IDENTITY_ORIGIN: 'http://localhost:3001',
+      FRONTEND_URL: config.frontend,
+      CORS_ORIGIN: config.frontend,
+    });
+    expect(settings.google?.redirectUri).toBe(config.redirectUri);
+    expect(settings.google?.frontend).toBe(config.frontend);
+  });
+
   it('rejects partial credentials, insecure origins and wildcard CORS', () => {
     const base = {
       DATABASE_URL: 'postgresql://localhost/test',
