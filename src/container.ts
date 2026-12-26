@@ -1,3 +1,16 @@
+import { GoogleAuthController } from './controllers/google-auth.controller.js';
+import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
+import type { IGoogleUserRepository } from './repositories/interfaces/google-user.repository.interface.js';
+import { GoogleProvider } from './services/google.provider.js';
+import { GoogleAuthService } from './services/google-auth.service.js';
+import type {
+  IGoogleAuthService,
+  IGoogleProvider,
+} from './services/interfaces/google-auth.interface.js';
+import {
+  LoginSessionService,
+  type ILoginSessionService,
+} from './services/login-session.service.js';
 import { env } from './config/env.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { HealthController } from './controllers/health.controller.js';
@@ -25,6 +38,11 @@ import { RabbitMqAuthEventPublisher } from './services/rabbitmq-auth-event.publi
 import { HmacTokenService } from './services/token.service.js';
 
 export interface AppContainer {
+  sessions: ILoginSessionService;
+  googleUserRepository: IGoogleUserRepository;
+  googleProvider?: IGoogleProvider;
+  googleAuthService?: IGoogleAuthService;
+  googleController?: Pick<GoogleAuthController, 'start' | 'callback'>;
   healthService: IHealthService;
   healthController: IHealthController;
   userRepository: IUserRepository;
@@ -40,7 +58,10 @@ export interface AppContainer {
 
 export type ContainerOverrides = Partial<AppContainer>;
 
-export function createContainer(overrides: ContainerOverrides = {}): AppContainer {
+export function createContainer(
+  overrides: ContainerOverrides = {},
+  googleConfig = env.google,
+): AppContainer {
   const healthService = overrides.healthService ?? new HealthService(env.serviceName);
   const healthController = overrides.healthController ?? new HealthController(healthService);
 
@@ -60,6 +81,21 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
       refreshTtlSeconds: env.jwtRefreshTtlSeconds,
     });
   const authEventPublisher = overrides.authEventPublisher ?? new RabbitMqAuthEventPublisher();
+  const sessions =
+    overrides.sessions ?? new LoginSessionService(refreshTokenRepository, tokenService);
+  const googleUserRepository =
+    overrides.googleUserRepository ?? new DrizzleGoogleUserRepository(db);
+  const googleProvider =
+    overrides.googleProvider ?? (googleConfig && new GoogleProvider(googleConfig));
+  const googleAuthService =
+    overrides.googleAuthService ??
+    (googleProvider &&
+      new GoogleAuthService(googleProvider, googleUserRepository, passwordHasher, sessions));
+  const googleController =
+    overrides.googleController ??
+    (googleConfig &&
+      googleAuthService &&
+      new GoogleAuthController(googleAuthService, googleConfig));
   const authService =
     overrides.authService ??
     new AuthService(
@@ -70,10 +106,16 @@ export function createContainer(overrides: ContainerOverrides = {}): AppContaine
       passwordHasher,
       tokenService,
       authEventPublisher,
+      sessions,
     );
   const authController = overrides.authController ?? new AuthController(authService);
 
   return {
+    sessions,
+    googleUserRepository,
+    googleProvider,
+    googleAuthService,
+    googleController,
     healthService,
     healthController,
     userRepository,

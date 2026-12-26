@@ -1,12 +1,18 @@
+import type { AppContainer } from '../container.js';
 import { Router } from 'express';
 import { API_ROUTES } from '../constants/index.js';
 import type { IAuthController } from '../controllers/interfaces/auth.controller.interface.js';
 import { createAuthRouter } from './auth.routes.js';
+import { createGoogleRouter } from './google.routes.js';
 
-export function createApiRouter(authController: IAuthController): Router {
+export function createApiRouter(
+  authController: IAuthController,
+  google?: AppContainer['googleController'],
+): Router {
   const router = Router();
 
   router.use(API_ROUTES.AUTH_PREFIX, createAuthRouter(authController));
+  router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));
 
   return router;
 }
