@@ -25,7 +25,7 @@ describe('RabbitMqAuthEventPublisher', () => {
     publishRabbitMqEventMock.mockReset();
   });
 
-  it('publishes flat { to, otp, expiresAt } payload on identity.email.otp.requested', async () => {
+  it('publishes flat { to, otp, expiresAt, purpose } payload on identity.email.otp.requested', async () => {
     publishRabbitMqEventMock.mockResolvedValueOnce(undefined);
     const publisher = new RabbitMqAuthEventPublisher();
 
@@ -44,6 +44,24 @@ describe('RabbitMqAuthEventPublisher', () => {
       to: 'candidate@example.com',
       otp: '482910',
       expiresAt: '2026-12-24T06:00:00.000Z',
+      purpose: 'EMAIL_VERIFICATION',
+    });
+
+    publishRabbitMqEventMock.mockResolvedValueOnce(undefined);
+    await publisher.publishOtpEmailRequested({
+      userId: 'user-123',
+      email: 'candidate@example.com',
+      name: 'Ada Lovelace',
+      otp: '918273',
+      expiresAt: '2026-12-24T06:10:00.000Z',
+      purpose: 'PASSWORD_RESET',
+    });
+
+    expect(publishRabbitMqEventMock).toHaveBeenNthCalledWith(2, 'identity.email.otp.requested', {
+      to: 'candidate@example.com',
+      otp: '918273',
+      expiresAt: '2026-12-24T06:10:00.000Z',
+      purpose: 'PASSWORD_RESET',
     });
   });
 

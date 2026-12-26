@@ -9,6 +9,7 @@ export interface User {
   password: string;
   role: UserRole;
   status: UserStatus;
+  tokenVersion: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -19,4 +20,5 @@ export interface CreateUserInput {
   password: string;
   role?: UserRole;
   status?: UserStatus;
+  tokenVersion?: number;
 }

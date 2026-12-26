@@ -4,7 +4,7 @@ import { refreshTokens } from '../../src/db/schema/index.js';
 import { DrizzleRefreshTokenRepository } from '../../src/repositories/implementations/drizzle-refresh-token.repository.js';
 
 describe('DrizzleRefreshTokenRepository', () => {
-  it('revokes current refresh token and creates replacement token in a single DB transaction', async () => {
+  it('locks user row, checks tokenVersion, revokes current token, and creates replacement token in one DB transaction', async () => {
     const now = new Date();
     const nextExpiresAt = new Date(now.getTime() + 604800 * 1000);
     const createdRecord = {
@@ -18,7 +18,19 @@ describe('DrizzleRefreshTokenRepository', () => {
       updatedAt: now,
     };
 
+    const forMock = vi.fn(() =>
+      Promise.resolve([{ id: 'user-1', status: 'ACTIVE', tokenVersion: 1 }]),
+    );
     const fakeTx = {
+      select: vi.fn(() => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: forMock,
+            }),
+          }),
+        }),
+      })),
       update: vi.fn(() => ({
         set: () => ({
           where: () => ({
@@ -43,6 +55,7 @@ describe('DrizzleRefreshTokenRepository', () => {
     const repo = new DrizzleRefreshTokenRepository(fakeDb);
     const result = await repo.rotateToken({
       userId: 'user-1',
+      expectedTokenVersion: 1,
       currentTokenHash: 'old-hash',
       nextTokenHash: 'next-hash',
       nextExpiresAt,
@@ -51,16 +64,65 @@ describe('DrizzleRefreshTokenRepository', () => {
 
     expect(result).toEqual(createdRecord);
     expect(fakeDb.transaction).toHaveBeenCalledTimes(1);
+    expect(forMock).toHaveBeenCalledWith('update');
     expect(fakeTx.update).toHaveBeenCalledWith(refreshTokens);
     expect(fakeTx.insert).toHaveBeenCalledWith(refreshTokens);
   });
 
-  it('returns null without inserting replacement token when current token is already revoked', async () => {
+  it('returns null without inserting replacement token when tokenVersion changed concurrently', async () => {
+    const forMock = vi.fn(() =>
+      Promise.resolve([{ id: 'user-1', status: 'ACTIVE', tokenVersion: 2 }]),
+    );
     const fakeTx = {
-      update: vi.fn(() => ({
-        set: () => ({
+      select: vi.fn(() => ({
+        from: () => ({
           where: () => ({
-            returning: () => Promise.resolve([]),
+            limit: () => ({
+              for: forMock,
+            }),
+          }),
+        }),
+      })),
+      update: vi.fn(),
+      insert: vi.fn(),
+    };
+
+    const fakeDb = {
+      transaction: vi.fn(async (callback: (tx: typeof fakeTx) => Promise<null>) =>
+        callback(fakeTx),
+      ),
+    } as unknown as Database;
+
+    const repo = new DrizzleRefreshTokenRepository(fakeDb);
+    const result = await repo.rotateToken({
+      userId: 'user-1',
+      expectedTokenVersion: 1,
+      currentTokenHash: 'old-hash',
+      nextTokenHash: 'next-hash',
+      nextExpiresAt: new Date(Date.now() + 604800 * 1000),
+      now: new Date(),
+    });
+
+    expect(result).toBeNull();
+    expect(fakeDb.transaction).toHaveBeenCalledTimes(1);
+    expect(forMock).toHaveBeenCalledWith('update');
+    expect(fakeTx.update).not.toHaveBeenCalled();
+    expect(fakeTx.insert).not.toHaveBeenCalled();
+  });
+
+  it('aborts createLoginSession when locked user password or tokenVersion changed concurrently', async () => {
+    const forMock = vi.fn(() =>
+      Promise.resolve([
+        { id: 'user-1', password: 'new-password-hash', status: 'ACTIVE', tokenVersion: 2 },
+      ]),
+    );
+    const fakeTx = {
+      select: vi.fn(() => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: forMock,
+            }),
           }),
         }),
       })),
@@ -74,17 +136,17 @@ describe('DrizzleRefreshTokenRepository', () => {
     } as unknown as Database;
 
     const repo = new DrizzleRefreshTokenRepository(fakeDb);
-    const result = await repo.rotateToken({
+    const result = await repo.createLoginSession({
       userId: 'user-1',
-      currentTokenHash: 'old-hash',
-      nextTokenHash: 'next-hash',
-      nextExpiresAt: new Date(Date.now() + 604800 * 1000),
+      expectedPasswordHash: 'old-password-hash',
+      expectedTokenVersion: 1,
+      tokenHash: 'session-hash',
+      expiresAt: new Date(Date.now() + 604800 * 1000),
       now: new Date(),
     });
 
     expect(result).toBeNull();
-    expect(fakeDb.transaction).toHaveBeenCalledTimes(1);
-    expect(fakeTx.update).toHaveBeenCalledWith(refreshTokens);
+    expect(forMock).toHaveBeenCalledWith('update');
     expect(fakeTx.insert).not.toHaveBeenCalled();
   });
 });

@@ -43,6 +43,13 @@
       "when": 1798197103060,
       "tag": "0005_glamorous_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798260655132,
+      "tag": "0006_huge_the_fury",
+      "breakpoints": true
     }
   ]
 }

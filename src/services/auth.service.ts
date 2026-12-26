@@ -1,6 +1,6 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { LOG_MESSAGES, RESPONSE_MESSAGES } from '../constants/index.js';
+import { APP_LIMITS, LOG_MESSAGES, RESPONSE_MESSAGES } from '../constants/index.js';
 import type {
   AuthLoginResult,
   ForgotPasswordRequestDto,
@@ -32,6 +32,19 @@ import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.inte
 import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface.js';
 import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
 import type { ITokenService } from './interfaces/token.service.interface.js';
+
+const TEST_MIN_FORGOT_PASSWORD_MS = 20;
+
+async function ensureMinimumResponseDuration(
+  startedAtNs: bigint,
+  minimumDurationMs: number,
+): Promise<void> {
+  const elapsedMs = Number(process.hrtime.bigint() - startedAtNs) / 1_000_000;
+  const remainingMs = minimumDurationMs - elapsedMs;
+  if (remainingMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, Math.ceil(remainingMs)));
+  }
+}
 
 export class AuthService implements IAuthService {
   constructor(
@@ -124,14 +137,31 @@ export class AuthService implements IAuthService {
       throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
+    if (
+      verifiedPayload.tokenVersion !== undefined &&
+      verifiedPayload.tokenVersion !== user.tokenVersion
+    ) {
+      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
+    }
+
     const userDto = AuthMapper.toUserDto(user);
-    const accessToken = this.tokenService.signAccessToken(userDto.id, userDto.email);
-    const nextRefreshToken = this.tokenService.signRefreshToken(userDto.id, userDto.email);
+    const accessToken = this.tokenService.signAccessToken(
+      userDto.id,
+      userDto.email,
+      user.tokenVersion,
+    );
+    const nextRefreshToken = this.tokenService.signRefreshToken(
+      userDto.id,
+      userDto.email,
+      user.tokenVersion,
+    );
     const nextTokenHash = this.tokenService.hashRefreshToken(nextRefreshToken);
     const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
 
     const rotated = await this.refreshTokenRepository.rotateToken({
       userId: user.id,
+      expectedTokenVersion: user.tokenVersion,
       currentTokenHash: tokenHash,
       nextTokenHash,
       nextExpiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
@@ -269,15 +299,15 @@ export class AuthService implements IAuthService {
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (!user) {
+    if (!user || user.status === 'SUSPENDED') {
       if (purpose === 'PASSWORD_RESET') {
-        throw AppError.notFound(RESPONSE_MESSAGES.ACCOUNT_NOT_FOUND);
+        hashOtp('000000', env.otpHmacSecret);
+        return;
+      }
+      if (user?.status === 'SUSPENDED') {
+        throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
       }
       return;
-    }
-
-    if (user.status === 'SUSPENDED') {
-      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
     if (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED') {
@@ -288,18 +318,27 @@ export class AuthService implements IAuthService {
   }
 
   public async forgotPassword(input: ForgotPasswordRequestDto): Promise<void> {
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const user = await this.userRepository.findByEmail(normalizedEmail);
+    const startedAt = process.hrtime.bigint();
+    const minDurationMs = env.isTest
+      ? TEST_MIN_FORGOT_PASSWORD_MS
+      : APP_LIMITS.FORGOT_PASSWORD_MIN_RESPONSE_MS;
 
-    if (!user) {
-      throw AppError.notFound(RESPONSE_MESSAGES.ACCOUNT_NOT_FOUND);
+    try {
+      const normalizedEmail = input.email.trim().toLowerCase();
+      const user = await this.userRepository.findByEmail(normalizedEmail);
+
+      if (!user || user.status === 'SUSPENDED') {
+        // Match OTP hashing work and return identically to prevent account enumeration
+        hashOtp('000000', env.otpHmacSecret);
+        return;
+      }
+
+      await this.issueAndStoreOtp(user, 'PASSWORD_RESET', env.otpResendCooldownSeconds, {
+        suppressCooldownError: true,
+      });
+    } finally {
+      await ensureMinimumResponseDuration(startedAt, minDurationMs);
     }
-
-    if (user.status === 'SUSPENDED') {
-      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
-    }
-
-    await this.issueAndStoreOtp(user, 'PASSWORD_RESET', env.otpResendCooldownSeconds);
   }
 
   public async resetPassword(input: ResetPasswordRequestDto): Promise<void> {
@@ -362,16 +401,31 @@ export class AuthService implements IAuthService {
 
   private async createAuthenticatedSession(user: User): Promise<AuthLoginResult> {
     const userDto = AuthMapper.toUserDto(user);
-    const accessToken = this.tokenService.signAccessToken(userDto.id, userDto.email);
-    const refreshToken = this.tokenService.signRefreshToken(userDto.id, userDto.email);
+    const accessToken = this.tokenService.signAccessToken(
+      userDto.id,
+      userDto.email,
+      user.tokenVersion,
+    );
+    const refreshToken = this.tokenService.signRefreshToken(
+      userDto.id,
+      userDto.email,
+      user.tokenVersion,
+    );
     const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
     const now = new Date();
 
-    await this.refreshTokenRepository.createToken({
+    const sessionRecord = await this.refreshTokenRepository.createLoginSession({
       userId: user.id,
+      expectedPasswordHash: user.password,
+      expectedTokenVersion: user.tokenVersion,
       tokenHash: this.tokenService.hashRefreshToken(refreshToken),
       expiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
+      now,
     });
+
+    if (!sessionRecord) {
+      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_CREDENTIALS);
+    }
 
     try {
       await this.refreshTokenRepository.deleteExpired(now);
@@ -393,6 +447,7 @@ export class AuthService implements IAuthService {
     user: User,
     purpose: OtpPurpose,
     cooldownSeconds: number,
+    options: { suppressCooldownError?: boolean } = {},
   ): Promise<void> {
     const otp = generateNumericOtp();
     const otpHash = hashOtp(otp, env.otpHmacSecret);
@@ -409,6 +464,9 @@ export class AuthService implements IAuthService {
     );
 
     if (!replaced) {
+      if (options.suppressCooldownError) {
+        return;
+      }
       throw AppError.tooManyRequests(RESPONSE_MESSAGES.OTP_RESEND_COOLDOWN);
     }
 

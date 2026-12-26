@@ -18,7 +18,7 @@ function createTestAuthService(
 ) {
   const userRepository = new InMemoryUserRepository();
   const otpRepository = new InMemoryOtpRepository(userRepository);
-  const refreshTokenRepository = new InMemoryRefreshTokenRepository();
+  const refreshTokenRepository = new InMemoryRefreshTokenRepository(userRepository);
   const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository(
     userRepository,
     refreshTokenRepository,
@@ -283,16 +283,33 @@ describe('AuthService', () => {
     });
   });
 
-  it('validates email and issues OTP on forgotPassword, verifies OTP for reset token, and logs in on resetPassword', async () => {
-    const { authService, otpRepository, userRepository, publishOtpEmailRequested } =
+  it('returns uniform non-enumerable response with comparable timing on forgotPassword and resets password via OTP', async () => {
+    const { authService, otpRepository, userRepository, passwordHasher, publishOtpEmailRequested } =
       createTestAuthService();
 
-    // Unknown email fails with 404 NOT_FOUND
+    const suspendedPassword = await passwordHasher.hash('Password1');
+    await userRepository.createUser({
+      name: 'Suspended User',
+      email: 'suspended@example.com',
+      password: suspendedPassword,
+      status: 'SUSPENDED',
+    });
+
+    const tUnknownStart = Date.now();
     await expect(
       authService.forgotPassword({ email: 'unknown@example.com' }),
-    ).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.NOT_FOUND,
-    });
+    ).resolves.toBeUndefined();
+    const unknownElapsedMs = Date.now() - tUnknownStart;
+
+    const tSuspendedStart = Date.now();
+    await expect(
+      authService.forgotPassword({ email: 'suspended@example.com' }),
+    ).resolves.toBeUndefined();
+    const suspendedElapsedMs = Date.now() - tSuspendedStart;
+
+    expect(unknownElapsedMs).toBeGreaterThanOrEqual(15);
+    expect(suspendedElapsedMs).toBeGreaterThanOrEqual(15);
+    expect(publishOtpEmailRequested).not.toHaveBeenCalled();
 
     const { user } = await authService.register({
       fullName: 'Jane Doe',
@@ -301,7 +318,10 @@ describe('AuthService', () => {
     });
     await userRepository.markEmailVerified(user.id);
 
+    const tValidStart = Date.now();
     await authService.forgotPassword({ email: 'JANE@example.com' });
+    const validElapsedMs = Date.now() - tValidStart;
+    expect(validElapsedMs).toBeGreaterThanOrEqual(15);
     expect(publishOtpEmailRequested).toHaveBeenCalledTimes(2);
 
     const forgotOtpPayload = publishOtpEmailRequested.mock.calls[1]?.[0] as {
@@ -313,10 +333,19 @@ describe('AuthService', () => {
     expect(forgotOtpPayload.purpose).toBe('PASSWORD_RESET');
     expect(forgotOtpPayload.otp).toMatch(/^\d{6}$/);
 
-    // Cooldown rejects rapid repeat forgot-password requests
-    await expect(authService.forgotPassword({ email: 'jane@example.com' })).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.TOO_MANY_REQUESTS,
-    });
+    // Repeat forgot-password during cooldown returns uniformly without leaking cooldown or publishing duplicate OTP
+    await expect(
+      authService.forgotPassword({ email: 'jane@example.com' }),
+    ).resolves.toBeUndefined();
+    expect(publishOtpEmailRequested).toHaveBeenCalledTimes(2);
+
+    // Unknown/suspended email resendOtp(PASSWORD_RESET) also returns silently without leaking existence
+    await expect(
+      authService.resendOtp({ email: 'missing@example.com', purpose: 'PASSWORD_RESET' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      authService.resendOtp({ email: 'suspended@example.com', purpose: 'PASSWORD_RESET' }),
+    ).resolves.toBeUndefined();
 
     // Advance createdAt past cooldown and verify resendOtp(PASSWORD_RESET) invalidates first OTP
     const firstOtpRecord = await otpRepository.findLatestByUserId(user.id, 'PASSWORD_RESET');
@@ -427,6 +456,110 @@ describe('AuthService', () => {
       password: expectedPassword,
     });
     expect(loginResult.response.user.id).toBe(user.id);
+  });
+
+  it('prevents concurrent login or refresh from leaving an active session across a password reset', async () => {
+    const {
+      authService,
+      otpRepository,
+      userRepository,
+      refreshTokenRepository,
+      passwordHasher,
+      publishOtpEmailRequested,
+    } = createTestAuthService();
+
+    const { user } = await authService.register({
+      fullName: 'Race Candidate',
+      email: 'race.session@example.com',
+      password: 'Password1',
+    });
+    await userRepository.markEmailVerified(user.id);
+
+    const preResetSession = await authService.login({
+      email: 'race.session@example.com',
+      password: 'Password1',
+    });
+
+    // Case 1: Login verifies old password just as resetPassword commits -> createLoginSession must reject stale credentials
+    await authService.forgotPassword({ email: 'race.session@example.com' });
+    const otp1 = (publishOtpEmailRequested.mock.calls[1]?.[0] as { otp: string }).otp;
+    const { resetToken: resetToken1 } = await authService.verifyOtp({
+      email: 'race.session@example.com',
+      otp: otp1,
+      purpose: 'PASSWORD_RESET',
+    });
+
+    const originalVerify = passwordHasher.verify.bind(passwordHasher);
+    let releaseStaleLogin!: () => void;
+    const staleLoginGate = new Promise<void>((resolve) => {
+      releaseStaleLogin = resolve;
+    });
+    vi.spyOn(passwordHasher, 'verify').mockImplementationOnce(async (plain, hash) => {
+      const matched = await originalVerify(plain, hash);
+      await staleLoginGate;
+      return matched;
+    });
+
+    const staleLoginPromise = authService.login({
+      email: 'race.session@example.com',
+      password: 'Password1',
+    });
+    await authService.resetPassword({ token: resetToken1!, newPassword: 'NewPassword1' });
+    releaseStaleLogin();
+
+    await expect(staleLoginPromise).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+    await expect(authService.refreshToken(preResetSession.refreshToken)).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.UNAUTHORIZED,
+    });
+
+    const userAfterReset1 = await userRepository.findById(user.id);
+    expect(userAfterReset1?.tokenVersion).toBe(2);
+    expect(
+      (await refreshTokenRepository.findAll()).filter(
+        (t) => t.userId === user.id && t.revokedAt === null,
+      ),
+    ).toHaveLength(0);
+
+    // Case 2: Concurrent refreshToken vs resetPassword never leaves a surviving active rotated session
+    const secondSession = await authService.login({
+      email: 'race.session@example.com',
+      password: 'NewPassword1',
+    });
+
+    const firstResetOtpRecord = await otpRepository.findLatestByUserId(user.id, 'PASSWORD_RESET');
+    await otpRepository.update(firstResetOtpRecord!.id, {
+      createdAt: new Date(Date.now() - (env.otpResendCooldownSeconds + 5) * 1000),
+    });
+    await authService.forgotPassword({ email: 'race.session@example.com' });
+
+    const otp2 = (publishOtpEmailRequested.mock.calls[2]?.[0] as { otp: string }).otp;
+    const { resetToken: resetToken2 } = await authService.verifyOtp({
+      email: 'race.session@example.com',
+      otp: otp2,
+      purpose: 'PASSWORD_RESET',
+    });
+
+    const [refreshRaceResult, secondResetResult] = await Promise.allSettled([
+      authService.refreshToken(secondSession.refreshToken),
+      authService.resetPassword({ token: resetToken2!, newPassword: 'FinalPassword1' }),
+    ]);
+
+    expect(secondResetResult.status).toBe('fulfilled');
+    if (refreshRaceResult.status === 'fulfilled') {
+      await expect(
+        authService.refreshToken(refreshRaceResult.value.refreshToken),
+      ).rejects.toMatchObject({ statusCode: HTTP_STATUS.UNAUTHORIZED });
+    }
+
+    const userAfterReset2 = await userRepository.findById(user.id);
+    expect(userAfterReset2?.tokenVersion).toBe(3);
+    expect(
+      (await refreshTokenRepository.findAll()).filter(
+        (t) => t.userId === user.id && t.revokedAt === null,
+      ),
+    ).toHaveLength(0);
   });
 
   it('rotates refresh tokens on refresh and invalidates tokens on logout and reuse', async () => {

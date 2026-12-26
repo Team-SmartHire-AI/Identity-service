@@ -9,6 +9,8 @@ export class InMemoryUserRepository
   extends BaseInMemoryRepository<User, string>
   implements IUserRepository
 {
+  private readonly userLocks = new Map<string, Promise<void>>();
+
   constructor(initialData: readonly User[] = []) {
     super(initialData);
   }
@@ -19,6 +21,26 @@ export class InMemoryUserRepository
       createdAt: new Date(item.createdAt),
       updatedAt: new Date(item.updatedAt),
     };
+  }
+
+  public async runWithUserLock<T>(userId: string, operation: () => Promise<T> | T): Promise<T> {
+    const previous = this.userLocks.get(userId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate);
+    this.userLocks.set(userId, tail);
+
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (this.userLocks.get(userId) === tail) {
+        this.userLocks.delete(userId);
+      }
+    }
   }
 
   public async findByEmail(email: string): Promise<User | null> {
@@ -42,6 +64,7 @@ export class InMemoryUserRepository
       password: input.password,
       role: input.role ?? 'CANDIDATE',
       status: input.status ?? 'UNVERIFIED',
+      tokenVersion: input.tokenVersion ?? 1,
       createdAt: now,
       updatedAt: now,
     };
@@ -58,6 +81,14 @@ export class InMemoryUserRepository
   }
 
   public async updatePassword(userId: string, hashedPassword: string): Promise<User | null> {
-    return this.update(userId, { password: hashedPassword, updatedAt: new Date() });
+    const existing = await this.findById(userId);
+    if (!existing) {
+      return null;
+    }
+    return this.update(userId, {
+      password: hashedPassword,
+      tokenVersion: existing.tokenVersion + 1,
+      updatedAt: new Date(),
+    });
   }
 }

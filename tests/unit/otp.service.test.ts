@@ -14,7 +14,7 @@ import { InMemoryUserRepository } from '../repositories/in-memory-user.repositor
 function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
   const userRepository = new InMemoryUserRepository();
   const otpRepository = new InMemoryOtpRepository(userRepository);
-  const refreshTokenRepository = new InMemoryRefreshTokenRepository();
+  const refreshTokenRepository = new InMemoryRefreshTokenRepository(userRepository);
   const passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository(
     userRepository,
     refreshTokenRepository,

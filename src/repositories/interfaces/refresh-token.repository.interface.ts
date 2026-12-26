@@ -4,8 +4,18 @@ import type {
 } from '../../models/refresh-token.model.js';
 import type { IBaseRepository } from './base.repository.interface.js';
 
+export interface CreateLoginSessionInput {
+  userId: string;
+  expectedPasswordHash: string;
+  expectedTokenVersion: number;
+  tokenHash: string;
+  expiresAt: Date;
+  now: Date;
+}
+
 export interface RotateRefreshTokenInput {
   userId: string;
+  expectedTokenVersion: number;
   currentTokenHash: string;
   nextTokenHash: string;
   nextExpiresAt: Date;
@@ -14,6 +24,7 @@ export interface RotateRefreshTokenInput {
 
 export interface IRefreshTokenRepository extends IBaseRepository<RefreshTokenRecord, string> {
   createToken(input: CreateRefreshTokenInput): Promise<RefreshTokenRecord>;
+  createLoginSession(input: CreateLoginSessionInput): Promise<RefreshTokenRecord | null>;
   findByTokenHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
   revokeByTokenHash(
     tokenHash: string,

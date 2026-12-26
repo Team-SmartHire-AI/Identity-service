@@ -1,11 +1,12 @@
 import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
-import { refreshTokens } from '../../db/schema/index.js';
+import { refreshTokens, users } from '../../db/schema/index.js';
 import type {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
 } from '../../models/refresh-token.model.js';
 import type {
+  CreateLoginSessionInput,
   IRefreshTokenRepository,
   RotateRefreshTokenInput,
 } from '../interfaces/refresh-token.repository.interface.js';
@@ -62,6 +63,52 @@ export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
     return created;
   }
 
+  public async createLoginSession(
+    input: CreateLoginSessionInput,
+  ): Promise<RefreshTokenRecord | null> {
+    return this.db.transaction(async (tx) => {
+      const [lockedUser] = await tx
+        .select({
+          id: users.id,
+          password: users.password,
+          status: users.status,
+          tokenVersion: users.tokenVersion,
+        })
+        .from(users)
+        .where(eq(users.id, input.userId))
+        .limit(1)
+        .for('update');
+
+      if (
+        !lockedUser ||
+        lockedUser.status !== 'ACTIVE' ||
+        lockedUser.password !== input.expectedPasswordHash ||
+        lockedUser.tokenVersion !== input.expectedTokenVersion
+      ) {
+        return null;
+      }
+
+      const [created] = await tx
+        .insert(refreshTokens)
+        .values({
+          userId: input.userId,
+          tokenHash: input.tokenHash,
+          expiresAt: input.expiresAt,
+          revokedAt: null,
+          replacedByTokenHash: null,
+          createdAt: input.now,
+          updatedAt: input.now,
+        })
+        .returning();
+
+      if (!created) {
+        throw new Error('PostgreSQL insert did not return a refresh token record');
+      }
+
+      return created;
+    });
+  }
+
   public async update(
     id: string,
     data: Partial<RefreshTokenRecord>,
@@ -93,6 +140,25 @@ export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
 
   public async rotateToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRecord | null> {
     return this.db.transaction(async (tx) => {
+      const [lockedUser] = await tx
+        .select({
+          id: users.id,
+          status: users.status,
+          tokenVersion: users.tokenVersion,
+        })
+        .from(users)
+        .where(eq(users.id, input.userId))
+        .limit(1)
+        .for('update');
+
+      if (
+        !lockedUser ||
+        lockedUser.status === 'SUSPENDED' ||
+        lockedUser.tokenVersion !== input.expectedTokenVersion
+      ) {
+        return null;
+      }
+
       const [revoked] = await tx
         .update(refreshTokens)
         .set({

@@ -41,7 +41,7 @@ test.describe('Authentication API (/api/v1/auth)', () => {
   test.beforeAll(async () => {
     userRepository = new InMemoryUserRepository();
     otpRepository = new InMemoryOtpRepository(userRepository);
-    refreshTokenRepository = new InMemoryRefreshTokenRepository();
+    refreshTokenRepository = new InMemoryRefreshTokenRepository(userRepository);
     passwordResetTokenRepository = new InMemoryPasswordResetTokenRepository(
       userRepository,
       refreshTokenRepository,
@@ -254,12 +254,24 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     const unknownForgotRes = await apiContext.post(FORGOT_PASSWORD_PATH, {
       data: { email: 'missing@example.com' },
     });
-    expect(unknownForgotRes.status()).toBe(HTTP_STATUS.NOT_FOUND);
+    const unknownForgotBody = (await unknownForgotRes.json()) as {
+      success: boolean;
+      message: string;
+    };
+    expect(unknownForgotRes.status()).toBe(HTTP_STATUS.OK);
+    expect(unknownForgotBody.success).toBe(true);
+    expect(unknownForgotBody.message).toBe(RESPONSE_MESSAGES.FORGOT_PASSWORD_SUCCESS);
+    expect(publishedOtpEvents.some((item) => item.email === 'missing@example.com')).toBe(false);
 
     const forgotRes = await apiContext.post(FORGOT_PASSWORD_PATH, {
       data: { email },
     });
+    const forgotBody = (await forgotRes.json()) as {
+      success: boolean;
+      message: string;
+    };
     expect(forgotRes.status()).toBe(HTTP_STATUS.OK);
+    expect(forgotBody.message).toBe(RESPONSE_MESSAGES.FORGOT_PASSWORD_SUCCESS);
 
     const resetOtpEvent = [...publishedOtpEvents]
       .reverse()

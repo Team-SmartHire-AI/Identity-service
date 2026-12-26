@@ -4,17 +4,26 @@ import type {
   RefreshTokenRecord,
 } from '../../src/models/refresh-token.model.js';
 import type {
+  CreateLoginSessionInput,
   IRefreshTokenRepository,
   RotateRefreshTokenInput,
 } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
 import { BaseInMemoryRepository } from './base-in-memory.repository.js';
+import type { InMemoryUserRepository } from './in-memory-user.repository.js';
 
 export class InMemoryRefreshTokenRepository
   extends BaseInMemoryRepository<RefreshTokenRecord, string>
   implements IRefreshTokenRepository
 {
-  constructor(initialData: readonly RefreshTokenRecord[] = []) {
-    super(initialData);
+  private readonly userRepository?: InMemoryUserRepository;
+
+  constructor(
+    userRepositoryOrInitialData?: InMemoryUserRepository | readonly RefreshTokenRecord[],
+  ) {
+    super(Array.isArray(userRepositoryOrInitialData) ? userRepositoryOrInitialData : []);
+    if (userRepositoryOrInitialData && !Array.isArray(userRepositoryOrInitialData)) {
+      this.userRepository = userRepositoryOrInitialData as InMemoryUserRepository;
+    }
   }
 
   protected override clone(item: RefreshTokenRecord): RefreshTokenRecord {
@@ -25,6 +34,13 @@ export class InMemoryRefreshTokenRepository
       createdAt: new Date(item.createdAt),
       updatedAt: new Date(item.updatedAt),
     };
+  }
+
+  private async withOptionalUserLock<T>(userId: string, operation: () => Promise<T>): Promise<T> {
+    if (this.userRepository) {
+      return this.userRepository.runWithUserLock(userId, operation);
+    }
+    return operation();
   }
 
   public async createToken(input: CreateRefreshTokenInput): Promise<RefreshTokenRecord> {
@@ -41,6 +57,37 @@ export class InMemoryRefreshTokenRepository
     };
 
     return this.create(record);
+  }
+
+  public async createLoginSession(
+    input: CreateLoginSessionInput,
+  ): Promise<RefreshTokenRecord | null> {
+    return this.withOptionalUserLock(input.userId, async () => {
+      if (this.userRepository) {
+        const currentUser = await this.userRepository.findById(input.userId);
+        if (
+          !currentUser ||
+          currentUser.status !== 'ACTIVE' ||
+          currentUser.password !== input.expectedPasswordHash ||
+          currentUser.tokenVersion !== input.expectedTokenVersion
+        ) {
+          return null;
+        }
+      }
+
+      const record: RefreshTokenRecord = {
+        id: randomUUID(),
+        userId: input.userId,
+        tokenHash: input.tokenHash,
+        expiresAt: new Date(input.expiresAt),
+        revokedAt: null,
+        replacedByTokenHash: null,
+        createdAt: new Date(input.now),
+        updatedAt: new Date(input.now),
+      };
+
+      return this.pushSync(record);
+    });
   }
 
   public async findByTokenHash(tokenHash: string): Promise<RefreshTokenRecord | null> {
@@ -67,33 +114,46 @@ export class InMemoryRefreshTokenRepository
   }
 
   public async rotateToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRecord | null> {
-    const existing = this.getAllSync().find(
-      (record) =>
-        record.tokenHash === input.currentTokenHash &&
-        record.userId === input.userId &&
-        record.revokedAt === null &&
-        record.expiresAt.getTime() > input.now.getTime(),
-    );
-    if (!existing) {
-      return null;
-    }
+    return this.withOptionalUserLock(input.userId, async () => {
+      if (this.userRepository) {
+        const currentUser = await this.userRepository.findById(input.userId);
+        if (
+          !currentUser ||
+          currentUser.status === 'SUSPENDED' ||
+          currentUser.tokenVersion !== input.expectedTokenVersion
+        ) {
+          return null;
+        }
+      }
 
-    existing.revokedAt = new Date(input.now);
-    existing.replacedByTokenHash = input.nextTokenHash;
-    existing.updatedAt = new Date(input.now);
+      const existing = this.getAllSync().find(
+        (record) =>
+          record.tokenHash === input.currentTokenHash &&
+          record.userId === input.userId &&
+          record.revokedAt === null &&
+          record.expiresAt.getTime() > input.now.getTime(),
+      );
+      if (!existing) {
+        return null;
+      }
 
-    const nextRecord: RefreshTokenRecord = {
-      id: randomUUID(),
-      userId: input.userId,
-      tokenHash: input.nextTokenHash,
-      expiresAt: new Date(input.nextExpiresAt),
-      revokedAt: null,
-      replacedByTokenHash: null,
-      createdAt: new Date(input.now),
-      updatedAt: new Date(input.now),
-    };
+      existing.revokedAt = new Date(input.now);
+      existing.replacedByTokenHash = input.nextTokenHash;
+      existing.updatedAt = new Date(input.now);
 
-    return this.pushSync(nextRecord);
+      const nextRecord: RefreshTokenRecord = {
+        id: randomUUID(),
+        userId: input.userId,
+        tokenHash: input.nextTokenHash,
+        expiresAt: new Date(input.nextExpiresAt),
+        revokedAt: null,
+        replacedByTokenHash: null,
+        createdAt: new Date(input.now),
+        updatedAt: new Date(input.now),
+      };
+
+      return this.pushSync(nextRecord);
+    });
   }
 
   public async revokeAllForUser(userId: string, revokedAt: Date): Promise<number> {

@@ -76,6 +76,7 @@ function verifyHs256Jwt(
       typeof payload.email !== 'string' ||
       typeof payload.jti !== 'string' ||
       payload.type !== expectedType ||
+      (payload.tokenVersion !== undefined && typeof payload.tokenVersion !== 'number') ||
       typeof payload.exp !== 'number'
     ) {
       return null;
@@ -95,17 +96,17 @@ function verifyHs256Jwt(
 export class HmacTokenService implements ITokenService {
   constructor(private readonly config: TokenServiceConfig) {}
 
-  public signAccessToken(userId: string, email: string): string {
+  public signAccessToken(userId: string, email: string, tokenVersion = 1): string {
     return signHs256Jwt(
-      { sub: userId, email, type: 'access', jti: randomUUID() },
+      { sub: userId, email, type: 'access', tokenVersion, jti: randomUUID() },
       this.config.accessSecret,
       this.config.accessTtlSeconds,
     );
   }
 
-  public signRefreshToken(userId: string, email: string): string {
+  public signRefreshToken(userId: string, email: string, tokenVersion = 1): string {
     return signHs256Jwt(
-      { sub: userId, email, type: 'refresh', jti: randomUUID() },
+      { sub: userId, email, type: 'refresh', tokenVersion, jti: randomUUID() },
       this.config.refreshSecret,
       this.config.refreshTtlSeconds,
     );

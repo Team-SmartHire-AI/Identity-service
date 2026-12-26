@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, lte } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import { RESPONSE_MESSAGES } from '../../constants/index.js';
 import type { Database } from '../../db/index.js';
 import { passwordResetTokens, refreshTokens, users } from '../../db/schema/index.js';
@@ -124,6 +124,17 @@ export class DrizzlePasswordResetTokenRepository implements IPasswordResetTokenR
 
   public async consumeAndResetPassword(input: ConsumeAndResetPasswordInput): Promise<boolean> {
     return this.db.transaction(async (tx) => {
+      const [existingUser] = await tx
+        .select({ id: users.id, status: users.status })
+        .from(users)
+        .where(eq(users.id, input.userId))
+        .limit(1)
+        .for('update');
+
+      if (!existingUser || existingUser.status === 'SUSPENDED') {
+        throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
+      }
+
       const [consumed] = await tx
         .update(passwordResetTokens)
         .set({ consumedAt: input.now })
@@ -141,20 +152,11 @@ export class DrizzlePasswordResetTokenRepository implements IPasswordResetTokenR
         return false;
       }
 
-      const [existingUser] = await tx
-        .select({ id: users.id, status: users.status })
-        .from(users)
-        .where(eq(users.id, input.userId))
-        .limit(1);
-
-      if (!existingUser || existingUser.status === 'SUSPENDED') {
-        throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
-      }
-
       const [updatedUser] = await tx
         .update(users)
         .set({
           password: input.hashedPassword,
+          tokenVersion: sql`${users.tokenVersion} + 1`,
           ...(existingUser.status === 'UNVERIFIED' ? { status: 'ACTIVE' as const } : {}),
         })
         .where(eq(users.id, input.userId))

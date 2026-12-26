@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 import { publishRabbitMqEvent } from '../config/rabbitmq.js';
 import type { AuthUserDto } from '../dtos/auth.dto.js';
+import type { OtpPurpose } from '../models/otp.model.js';
 import type {
   IAuthEventPublisher,
   OtpEmailNotificationPayload,
@@ -20,6 +21,7 @@ export interface OtpEmailRequestedEvent {
   to: string;
   otp: string;
   expiresAt: string;
+  purpose: OtpPurpose;
 }
 
 function delay(ms: number): Promise<void> {
@@ -36,6 +38,7 @@ export class RabbitMqAuthEventPublisher implements IAuthEventPublisher {
       to: payload.email,
       otp: payload.otp,
       expiresAt: payload.expiresAt,
+      purpose: payload.purpose,
     };
 
     await this.publishWithRetry(ROUTING_KEYS.OTP_EMAIL_REQUESTED, event);
