@@ -9,11 +9,7 @@ export class DrizzleGithubUserRepository implements IGithubUserRepository {
   constructor(private readonly db: Database) {}
 
   public async findByGithubId(githubId: string): Promise<User | null> {
-    const [user] = await this.db
-      .select()
-      .from(users)
-      .where(eq(users.githubId, githubId))
-      .limit(1);
+    const [user] = await this.db.select().from(users).where(eq(users.githubId, githubId)).limit(1);
     return user ?? null;
   }
 

@@ -95,10 +95,7 @@ export class GithubProvider implements IGithubProvider {
     const anyVerified = emails.find((entry) => entry.verified);
     const primaryEmail = emails.find((entry) => entry.primary);
     const selectedEmail =
-      primaryVerified?.email ??
-      anyVerified?.email ??
-      primaryEmail?.email ??
-      emails[0]?.email;
+      primaryVerified?.email ?? anyVerified?.email ?? primaryEmail?.email ?? emails[0]?.email;
 
     if (!selectedEmail) {
       throw new Error('GitHub email is required');

@@ -215,7 +215,9 @@ describe('GithubProvider', () => {
   });
 
   it('rejects token exchange failures and malformed API responses', async () => {
-    const failingTokenFetch = vi.fn(async () => new Response('bad', { status: 502 })) as unknown as typeof fetch;
+    const failingTokenFetch = vi.fn(
+      async () => new Response('bad', { status: 502 }),
+    ) as unknown as typeof fetch;
     const provider = new GithubProvider(githubConfig, failingTokenFetch);
     await assert.rejects(() => provider.exchange('code'), /token exchange failed/i);
 

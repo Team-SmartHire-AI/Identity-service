@@ -134,7 +134,9 @@ test('initiates GitHub OAuth with flow cookie and security headers, and rejects 
     expect(startRes.status()).toBe(302);
     expect(startRes.headers()['cache-control']).toBe('no-store');
     expect(startRes.headers()['referrer-policy']).toBe('no-referrer');
-    expect(startRes.headers().location).toContain('https://github.com/login/oauth/authorize?state=');
+    expect(startRes.headers().location).toContain(
+      'https://github.com/login/oauth/authorize?state=',
+    );
 
     const setCookie = startRes.headers()['set-cookie'];
     expect(setCookie).toContain('smarthire_github=');
@@ -162,7 +164,9 @@ test('initiates GitHub OAuth with flow cookie and security headers, and rejects 
       },
     );
     expect(badStateRes.status()).toBe(302);
-    expect(badStateRes.headers().location).toBe(`${githubConfig.frontend}/login?error=github_failed`);
+    expect(badStateRes.headers().location).toBe(
+      `${githubConfig.frontend}/login?error=github_failed`,
+    );
     expect(exchanges).toBe(0);
   } finally {
     await close();
@@ -235,7 +239,9 @@ test('authenticates new GitHub user, sets refreshToken cookie, prevents replay, 
   }
 });
 
-test('rejects existing local user with matching email without auto-linking', async ({ request }) => {
+test('rejects existing local user with matching email without auto-linking', async ({
+  request,
+}) => {
   const provider: IGithubProvider = {
     authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
     exchange: async () => ({
@@ -273,7 +279,9 @@ test('rejects existing local user with matching email without auto-linking', asy
     );
 
     expect(callbackRes.status()).toBe(302);
-    expect(callbackRes.headers().location).toBe(`${githubConfig.frontend}/login?error=github_failed`);
+    expect(callbackRes.headers().location).toBe(
+      `${githubConfig.frontend}/login?error=github_failed`,
+    );
     expect(await githubUserRepo.findByGithubId('888')).toBeNull();
   } finally {
     await close();
