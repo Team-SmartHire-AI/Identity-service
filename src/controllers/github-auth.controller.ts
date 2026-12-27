@@ -27,8 +27,8 @@ export class GithubAuthController {
     };
   }
 
-  public readonly start = (_req: Request, res: Response): void => {
-    const { cookie, url } = this.service.begin();
+  public readonly start = async (_req: Request, res: Response): Promise<void> => {
+    const { cookie, url } = await this.service.begin();
     const { name, options } = this.flowCookie();
     res.cookie(name, cookie, { ...options, maxAge: GITHUB_FLOW_MS });
     res.redirect(url);

@@ -2,8 +2,10 @@ import { GoogleAuthController } from './controllers/google-auth.controller.js';
 import { GithubAuthController } from './controllers/github-auth.controller.js';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
+import { DrizzleOAuthStateRepository } from './repositories/implementations/drizzle-oauth-state.repository.js';
 import type { IGithubUserRepository } from './repositories/interfaces/github-user.repository.interface.js';
 import type { IGoogleUserRepository } from './repositories/interfaces/google-user.repository.interface.js';
+import type { IOAuthStateRepository } from './repositories/interfaces/oauth-state.repository.interface.js';
 import { GithubProvider } from './services/github.provider.js';
 import { GithubAuthService } from './services/github-auth.service.js';
 import { GoogleProvider } from './services/google.provider.js';
@@ -53,6 +55,7 @@ export interface AppContainer {
   googleAuthService?: IGoogleAuthService;
   googleController?: Pick<GoogleAuthController, 'start' | 'callback'>;
   githubUserRepository: IGithubUserRepository;
+  oauthStateRepository: IOAuthStateRepository;
   githubProvider?: IGithubProvider;
   githubAuthService?: IGithubAuthService;
   githubController?: Pick<GithubAuthController, 'start' | 'callback'>;
@@ -112,13 +115,21 @@ export function createContainer(
       new GoogleAuthController(googleAuthService, googleConfig));
   const githubUserRepository =
     overrides.githubUserRepository ?? new DrizzleGithubUserRepository(db);
+  const oauthStateRepository =
+    overrides.oauthStateRepository ?? new DrizzleOAuthStateRepository(db);
   const resolvedGithubConfig = githubConfig ?? undefined;
   const githubProvider =
     overrides.githubProvider ?? (resolvedGithubConfig && new GithubProvider(resolvedGithubConfig));
   const githubAuthService =
     overrides.githubAuthService ??
     (githubProvider &&
-      new GithubAuthService(githubProvider, githubUserRepository, passwordHasher, sessions));
+      new GithubAuthService(
+        githubProvider,
+        githubUserRepository,
+        passwordHasher,
+        sessions,
+        oauthStateRepository,
+      ));
   const githubController =
     overrides.githubController ??
     (resolvedGithubConfig &&
@@ -145,6 +156,7 @@ export function createContainer(
     googleAuthService,
     googleController,
     githubUserRepository,
+    oauthStateRepository,
     githubProvider,
     githubAuthService,
     githubController,

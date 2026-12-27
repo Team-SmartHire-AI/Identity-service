@@ -4,6 +4,10 @@ import { parseEnv } from '../../src/config/env.js';
 import { AppError } from '../../src/errors/app.error.js';
 import type { User } from '../../src/models/user.model.js';
 import type { IGithubUserRepository } from '../../src/repositories/interfaces/github-user.repository.interface.js';
+import type {
+  CreateOAuthStateInput,
+  IOAuthStateRepository,
+} from '../../src/repositories/interfaces/oauth-state.repository.interface.js';
 import { GITHUB_FLOW_MS, GithubAuthService } from '../../src/services/github-auth.service.js';
 import { GithubProvider } from '../../src/services/github.provider.js';
 import type {
@@ -96,10 +100,39 @@ const fakeSessions: ILoginSessionService = {
   })),
 };
 
+class InMemoryOAuthStateRepository implements IOAuthStateRepository {
+  private readonly records = new Map<string, { expiresAt: Date; consumedAt: Date | null }>();
+
+  public async create(input: CreateOAuthStateInput): Promise<void> {
+    this.records.set(`${input.provider}:${input.stateHash}`, {
+      expiresAt: input.expiresAt,
+      consumedAt: null,
+    });
+  }
+
+  public async consumeIfValid(provider: string, stateHash: string, now: Date): Promise<boolean> {
+    const key = `${provider}:${stateHash}`;
+    const record = this.records.get(key);
+    if (!record || record.consumedAt !== null || record.expiresAt.getTime() <= now.getTime()) {
+      return false;
+    }
+    record.consumedAt = now;
+    return true;
+  }
+
+  public async deleteExpired(now: Date): Promise<void> {
+    for (const [key, record] of this.records.entries()) {
+      if (record.expiresAt.getTime() <= now.getTime()) {
+        this.records.delete(key);
+      }
+    }
+  }
+}
+
 describe('GithubProvider', () => {
-  it('builds the GitHub authorization URL with minimal scopes and state', () => {
+  it('builds the GitHub authorization URL with minimal scopes, state, and S256 PKCE challenge', () => {
     const provider = new GithubProvider(githubConfig);
-    const url = new URL(provider.authorizationUrl('state-value-123'));
+    const url = new URL(provider.authorizationUrl('state-value-123', 'pkce-challenge-456'));
 
     assert.equal(url.origin, 'https://github.com');
     assert.equal(url.pathname, '/login/oauth/authorize');
@@ -107,6 +140,8 @@ describe('GithubProvider', () => {
     assert.equal(url.searchParams.get('redirect_uri'), githubConfig.redirectUri);
     assert.equal(url.searchParams.get('scope'), 'read:user user:email');
     assert.equal(url.searchParams.get('state'), 'state-value-123');
+    assert.equal(url.searchParams.get('code_challenge'), 'pkce-challenge-456');
+    assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   });
 
   it('exchanges code and prefers primary verified email', async () => {
@@ -133,13 +168,17 @@ describe('GithubProvider', () => {
     }) as unknown as typeof fetch;
 
     const provider = new GithubProvider(githubConfig, fetchMock);
-    const identity = await provider.exchange('auth-code-123');
+    const identity = await provider.exchange('auth-code-123', 'pkce-verifier-789');
 
     assert.deepEqual(identity, {
       githubId: '98765',
       email: 'primary@example.com',
       name: 'Octo Cat',
     });
+
+    const tokenCall = (fetchMock as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const tokenBody = tokenCall?.[1]?.body as URLSearchParams;
+    assert.equal(tokenBody.get('code_verifier'), 'pkce-verifier-789');
   });
 
   it('falls back to another verified email and login name when primary is unverified and name is null', async () => {
@@ -163,7 +202,7 @@ describe('GithubProvider', () => {
     }) as unknown as typeof fetch;
 
     const provider = new GithubProvider(githubConfig, fetchMock);
-    const identity = await provider.exchange('auth-code-123');
+    const identity = await provider.exchange('auth-code-123', 'verifier');
 
     assert.deepEqual(identity, {
       githubId: '42',
@@ -190,7 +229,7 @@ describe('GithubProvider', () => {
     }) as unknown as typeof fetch;
 
     const provider = new GithubProvider(githubConfig, fetchMock);
-    const identity = await provider.exchange('code');
+    const identity = await provider.exchange('code', 'verifier');
     assert.deepEqual(identity, {
       githubId: '42',
       email: 'unverified@example.com',
@@ -211,7 +250,7 @@ describe('GithubProvider', () => {
     }) as unknown as typeof fetch;
 
     const providerEmpty = new GithubProvider(githubConfig, emptyEmailFetch);
-    await assert.rejects(() => providerEmpty.exchange('code'), /email is required/i);
+    await assert.rejects(() => providerEmpty.exchange('code', 'verifier'), /email is required/i);
   });
 
   it('rejects token exchange failures and malformed API responses', async () => {
@@ -219,7 +258,7 @@ describe('GithubProvider', () => {
       async () => new Response('bad', { status: 502 }),
     ) as unknown as typeof fetch;
     const provider = new GithubProvider(githubConfig, failingTokenFetch);
-    await assert.rejects(() => provider.exchange('code'), /token exchange failed/i);
+    await assert.rejects(() => provider.exchange('code', 'verifier'), /token exchange failed/i);
 
     const malformedUserFetch = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
@@ -233,7 +272,7 @@ describe('GithubProvider', () => {
     }) as unknown as typeof fetch;
 
     const provider2 = new GithubProvider(githubConfig, malformedUserFetch);
-    await assert.rejects(() => provider2.exchange('code'));
+    await assert.rejects(() => provider2.exchange('code', 'verifier'));
   });
 });
 
@@ -274,52 +313,63 @@ describe('GithubAuthService', () => {
     vi.clearAllMocks();
   });
 
-  it('creates a new candidate user and issues session tokens', async () => {
+  it('creates a new candidate user with PKCE and issues session tokens', async () => {
+    const exchange = vi.fn(async (_code: string, _verifier: string) => ({
+      githubId: '999',
+      email: 'new@example.com',
+      name: 'New Candidate',
+    }));
     const provider: IGithubProvider = {
-      authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
-      exchange: vi.fn(async () => ({
-        githubId: '999',
-        email: 'new@example.com',
-        name: 'New Candidate',
-      })),
+      authorizationUrl: (state, challenge) =>
+        `https://github.com/login/oauth/authorize?state=${state}&code_challenge=${challenge}&code_challenge_method=S256`,
+      exchange,
     };
     const repo = new FakeGithubUserRepository();
-    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions);
+    const stateRepo = new InMemoryOAuthStateRepository();
+    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions, stateRepo);
 
-    const { cookie, url } = service.begin();
-    const state = new URL(url).searchParams.get('state')!;
+    const { cookie, url } = await service.begin();
+    const parsedUrl = new URL(url);
+    const state = parsedUrl.searchParams.get('state')!;
+    assert.equal(parsedUrl.searchParams.get('code_challenge_method'), 'S256');
+    assert.ok(parsedUrl.searchParams.get('code_challenge'));
+
     const result = await service.complete(cookie, state, 'code-123');
 
     assert.equal(result.response.user.email, 'new@example.com');
     assert.equal(result.response.user.role, 'CANDIDATE');
     assert.equal(repo.users.length, 1);
     assert.equal((await repo.findByGithubId('999'))?.id, result.response.user.id);
+    assert.equal(exchange.mock.calls[0]?.[1], cookie.split('.')[1]);
   });
 
-  it('authenticates an existing GitHub-linked candidate without creating a duplicate', async () => {
+  it('authenticates a returning GitHub-linked candidate even if their GitHub email changed without overwriting SmartHire email', async () => {
     const provider: IGithubProvider = {
-      authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+      authorizationUrl: (state, challenge) =>
+        `https://github.com/login/oauth/authorize?state=${state}&code_challenge=${challenge}`,
       exchange: vi.fn(async () => ({
         githubId: '12345',
-        email: 'octo@example.com',
+        email: 'changed-on-github@example.com',
         name: 'Octo Cat',
       })),
     };
     const repo = new FakeGithubUserRepository();
-    const existing = makeUser();
+    const existing = makeUser({ email: 'original@example.com' });
     repo.users.push(existing);
     repo.githubIds.set('12345', existing);
-    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions);
+    const stateRepo = new InMemoryOAuthStateRepository();
+    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions, stateRepo);
 
-    const { cookie, url } = service.begin();
+    const { cookie, url } = await service.begin();
     const state = new URL(url).searchParams.get('state')!;
     const result = await service.complete(cookie, state, 'code-123');
 
     assert.equal(result.response.user.id, 'user-1');
+    assert.equal(result.response.user.email, 'original@example.com');
     assert.equal(repo.users.length, 1);
   });
 
-  it('rejects invalid, swapped, expired, and replayed state before calling provider.exchange', async () => {
+  it('rejects invalid, swapped, expired, and replayed state across instances before calling provider.exchange', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 
@@ -329,35 +379,51 @@ describe('GithubAuthService', () => {
       name: 'A',
     }));
     const provider: IGithubProvider = {
-      authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+      authorizationUrl: (state, challenge) =>
+        `https://github.com/login/oauth/authorize?state=${state}&code_challenge=${challenge}`,
       exchange,
     };
     const repo = new FakeGithubUserRepository();
-    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions);
+    const sharedStateRepo = new InMemoryOAuthStateRepository();
+    const serviceInstance1 = new GithubAuthService(
+      provider,
+      repo,
+      fakeHasher,
+      fakeSessions,
+      sharedStateRepo,
+    );
+    const serviceInstance2 = new GithubAuthService(
+      provider,
+      repo,
+      fakeHasher,
+      fakeSessions,
+      sharedStateRepo,
+    );
 
-    const flow1 = service.begin();
-    const flow2 = service.begin();
+    const flow1 = await serviceInstance1.begin();
+    const flow2 = await serviceInstance1.begin();
     const state1 = new URL(flow1.url).searchParams.get('state')!;
     const state2 = new URL(flow2.url).searchParams.get('state')!;
 
-    await assert.rejects(() => service.complete('bad-cookie', state1, 'code'), AppError);
-    await assert.rejects(() => service.complete(flow1.cookie, state2, 'code'), AppError);
+    await assert.rejects(() => serviceInstance2.complete('bad-cookie', state1, 'code'), AppError);
+    await assert.rejects(() => serviceInstance2.complete(flow1.cookie, state2, 'code'), AppError);
     assert.equal(exchange.mock.calls.length, 0);
 
-    // Single-use replay prevention
-    await service.complete(flow1.cookie, state1, 'code');
-    await assert.rejects(() => service.complete(flow1.cookie, state1, 'code'), AppError);
+    // Cross-instance single-use atomic consumption
+    await serviceInstance2.complete(flow1.cookie, state1, 'code');
+    await assert.rejects(() => serviceInstance1.complete(flow1.cookie, state1, 'code'), AppError);
     assert.equal(exchange.mock.calls.length, 1);
 
     // Expiry check
     vi.advanceTimersByTime(GITHUB_FLOW_MS + 1);
-    await assert.rejects(() => service.complete(flow2.cookie, state2, 'code'), AppError);
+    await assert.rejects(() => serviceInstance2.complete(flow2.cookie, state2, 'code'), AppError);
     assert.equal(exchange.mock.calls.length, 1);
   });
 
   it('rejects matching email belonging to an existing local or Google account', async () => {
     const provider: IGithubProvider = {
-      authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+      authorizationUrl: (state, challenge) =>
+        `https://github.com/login/oauth/authorize?state=${state}&code_challenge=${challenge}`,
       exchange: vi.fn(async () => ({
         githubId: 'new-gh-id',
         email: 'existing@example.com',
@@ -366,9 +432,10 @@ describe('GithubAuthService', () => {
     };
     const repo = new FakeGithubUserRepository();
     repo.users.push(makeUser({ email: 'existing@example.com' }));
-    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions);
+    const stateRepo = new InMemoryOAuthStateRepository();
+    const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions, stateRepo);
 
-    const { cookie, url } = service.begin();
+    const { cookie, url } = await service.begin();
     const state = new URL(url).searchParams.get('state')!;
 
     await assert.rejects(() => service.complete(cookie, state, 'code'), AppError);
@@ -376,9 +443,10 @@ describe('GithubAuthService', () => {
     assert.equal(await repo.findByGithubId('new-gh-id'), null);
   });
 
-  it('rejects suspended, non-candidate, or email-mismatched accounts', async () => {
+  it('rejects suspended or non-candidate accounts', async () => {
     const provider: IGithubProvider = {
-      authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
+      authorizationUrl: (state, challenge) =>
+        `https://github.com/login/oauth/authorize?state=${state}&code_challenge=${challenge}`,
       exchange: vi.fn(async () => ({
         githubId: '12345',
         email: 'octo@example.com',
@@ -390,13 +458,13 @@ describe('GithubAuthService', () => {
       makeUser({ status: 'SUSPENDED' }),
       makeUser({ status: 'UNVERIFIED' }),
       makeUser({ role: 'RECRUITER' }),
-      makeUser({ email: 'other@example.com' }),
     ]) {
       const repo = new FakeGithubUserRepository();
       repo.users.push(badUser);
       repo.githubIds.set('12345', badUser);
-      const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions);
-      const { cookie, url } = service.begin();
+      const stateRepo = new InMemoryOAuthStateRepository();
+      const service = new GithubAuthService(provider, repo, fakeHasher, fakeSessions, stateRepo);
+      const { cookie, url } = await service.begin();
       const state = new URL(url).searchParams.get('state')!;
       await assert.rejects(() => service.complete(cookie, state, 'code'), AppError);
     }

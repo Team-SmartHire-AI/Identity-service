@@ -7,6 +7,10 @@ import { createContainer } from '../../src/container.js';
 import type { User } from '../../src/models/user.model.js';
 import type { IGithubUserRepository } from '../../src/repositories/interfaces/github-user.repository.interface.js';
 import type {
+  CreateOAuthStateInput,
+  IOAuthStateRepository,
+} from '../../src/repositories/interfaces/oauth-state.repository.interface.js';
+import type {
   GithubIdentity,
   IGithubProvider,
 } from '../../src/services/interfaces/github-auth.interface.js';
@@ -55,6 +59,35 @@ class InMemoryGithubUserRepository implements IGithubUserRepository {
   }
 }
 
+class InMemoryOAuthStateRepository implements IOAuthStateRepository {
+  private readonly records = new Map<string, { expiresAt: Date; consumedAt: Date | null }>();
+
+  public async create(input: CreateOAuthStateInput): Promise<void> {
+    this.records.set(`${input.provider}:${input.stateHash}`, {
+      expiresAt: input.expiresAt,
+      consumedAt: null,
+    });
+  }
+
+  public async consumeIfValid(provider: string, stateHash: string, now: Date): Promise<boolean> {
+    const key = `${provider}:${stateHash}`;
+    const record = this.records.get(key);
+    if (!record || record.consumedAt !== null || record.expiresAt.getTime() <= now.getTime()) {
+      return false;
+    }
+    record.consumedAt = now;
+    return true;
+  }
+
+  public async deleteExpired(now: Date): Promise<void> {
+    for (const [key, record] of this.records.entries()) {
+      if (record.expiresAt.getTime() <= now.getTime()) {
+        this.records.delete(key);
+      }
+    }
+  }
+}
+
 async function startTestApp(
   provider?: IGithubProvider,
   configure: boolean = true,
@@ -67,12 +100,14 @@ async function startTestApp(
   const userRepo = new InMemoryUserRepository();
   const refreshTokenRepo = new InMemoryRefreshTokenRepository(userRepo);
   const githubUserRepo = new InMemoryGithubUserRepository(userRepo);
+  const oauthStateRepo = new InMemoryOAuthStateRepository();
 
   const container = createContainer(
     {
       userRepository: userRepo,
       refreshTokenRepository: refreshTokenRepo,
       githubUserRepository: githubUserRepo,
+      oauthStateRepository: oauthStateRepo,
       githubProvider: provider,
     },
     undefined,
@@ -177,10 +212,13 @@ test('authenticates new GitHub user, sets refreshToken cookie, prevents replay, 
   request,
 }) => {
   let exchanges = 0;
+  let receivedVerifier = '';
   const provider: IGithubProvider = {
-    authorizationUrl: (state) => `https://github.com/login/oauth/authorize?state=${state}`,
-    exchange: async () => {
+    authorizationUrl: (state, challenge) =>
+      `https://github.com/login/oauth/authorize?state=${state}&code_challenge=${challenge}&code_challenge_method=S256`,
+    exchange: async (_code, verifier) => {
       exchanges += 1;
+      receivedVerifier = verifier;
       return { githubId: '777', email: 'ghuser@example.com', name: 'GH User' };
     },
   };
@@ -190,6 +228,8 @@ test('authenticates new GitHub user, sets refreshToken cookie, prevents replay, 
     const startRes = await request.get(`${baseUrl}/api/v1/auth/github`, { maxRedirects: 0 });
     const location = new URL(startRes.headers().location);
     const state = location.searchParams.get('state')!;
+    expect(location.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(location.searchParams.get('code_challenge')).toBeTruthy();
     const flowCookie = cookiePair(startRes.headers()['set-cookie'], 'smarthire_github')!;
 
     const callbackRes = await request.get(
@@ -202,6 +242,7 @@ test('authenticates new GitHub user, sets refreshToken cookie, prevents replay, 
 
     expect(callbackRes.status()).toBe(302);
     expect(callbackRes.headers().location).toBe(`${githubConfig.frontend}/`);
+    expect(receivedVerifier).toHaveLength(43);
 
     const callbackCookies = callbackRes.headers()['set-cookie'];
     const refreshCookie = cookiePair(callbackCookies, 'refreshToken');

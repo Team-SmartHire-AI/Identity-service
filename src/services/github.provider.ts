@@ -32,17 +32,19 @@ export class GithubProvider implements IGithubProvider {
     private readonly request: typeof fetch = fetch,
   ) {}
 
-  public authorizationUrl(state: string): string {
+  public authorizationUrl(state: string, challenge: string): string {
     const query = new URLSearchParams({
       client_id: this.config.clientId,
       redirect_uri: this.config.redirectUri,
       scope: 'read:user user:email',
       state,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
     });
     return `${GITHUB_AUTHORIZE_URL}?${query.toString()}`;
   }
 
-  public async exchange(code: string): Promise<GithubIdentity> {
+  public async exchange(code: string, verifier: string): Promise<GithubIdentity> {
     const tokenRes = await this.request(GITHUB_TOKEN_URL, {
       method: 'POST',
       redirect: 'error',
@@ -56,6 +58,7 @@ export class GithubProvider implements IGithubProvider {
         client_secret: this.config.clientSecret,
         redirect_uri: this.config.redirectUri,
         code,
+        code_verifier: verifier,
       }),
     });
 

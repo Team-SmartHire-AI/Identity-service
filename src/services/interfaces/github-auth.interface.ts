@@ -7,11 +7,11 @@ export interface GithubIdentity {
 }
 
 export interface IGithubProvider {
-  authorizationUrl(state: string): string;
-  exchange(code: string): Promise<GithubIdentity>;
+  authorizationUrl(state: string, challenge: string): string;
+  exchange(code: string, verifier: string): Promise<GithubIdentity>;
 }
 
 export interface IGithubAuthService {
-  begin(): { cookie: string; url: string };
+  begin(): Promise<{ cookie: string; url: string }>;
   complete(cookie: string, state: string, code: string): Promise<AuthLoginResult>;
 }
