@@ -1,3 +1,4 @@
+import { setRefreshTokenCookie } from '../utils/refresh-cookie.js';
 import type { Request, Response } from 'express';
 import { env } from '../config/env.js';
 import { AUTH_COOKIE_CONFIG, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
@@ -56,7 +57,7 @@ export class AuthController implements IAuthController {
 
   public readonly login = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.login(req.body as LoginRequestDto);
-    this.setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
+    setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
     sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.LOGIN_SUCCESS, result.response);
   };
 
@@ -66,7 +67,7 @@ export class AuthController implements IAuthController {
       AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME,
     );
     const result = await this.authService.refreshToken(refreshToken);
-    this.setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
+    setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
     sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.REFRESH_SUCCESS, result.response);
   };
 
@@ -103,14 +104,4 @@ export class AuthController implements IAuthController {
     await this.authService.resetPassword(req.body as ResetPasswordRequestDto);
     sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.PASSWORD_RESET_SUCCESS, null);
   };
-
-  private setRefreshTokenCookie(res: Response, refreshToken: string, maxAge: number): void {
-    res.cookie(AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME, refreshToken, {
-      httpOnly: true,
-      secure: env.isProduction,
-      sameSite: AUTH_COOKIE_CONFIG.SAME_SITE,
-      path: AUTH_COOKIE_CONFIG.PATH,
-      maxAge,
-    });
-  }
 }

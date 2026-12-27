@@ -1,3 +1,4 @@
+import { LoginSessionService, type ILoginSessionService } from './login-session.service.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { APP_LIMITS, LOG_MESSAGES, RESPONSE_MESSAGES } from '../constants/index.js';
@@ -61,6 +62,10 @@ export class AuthService implements IAuthService {
     private readonly passwordHasher: IPasswordHasher,
     private readonly tokenService: ITokenService,
     private readonly authEventPublisher?: IAuthEventPublisher,
+    private readonly sessions: ILoginSessionService = new LoginSessionService(
+      refreshTokenRepository,
+      tokenService,
+    ),
   ) {}
 
   public async register(input: RegisterRequestDto): Promise<RegisterResponseDto> {
@@ -102,7 +107,7 @@ export class AuthService implements IAuthService {
       throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
     }
 
-    return this.createAuthenticatedSession(user);
+    return this.sessions.create(user);
   }
 
   public async refreshToken(rawRefreshToken: string | null): Promise<AuthLoginResult> {
@@ -395,50 +400,6 @@ export class AuthService implements IAuthService {
     await this.issueAndStoreOtp(createdUser, 'EMAIL_VERIFICATION', 0);
 
     return { user: userDto };
-  }
-
-  private async createAuthenticatedSession(user: User): Promise<AuthLoginResult> {
-    const userDto = AuthMapper.toUserDto(user);
-    const accessToken = this.tokenService.signAccessToken(
-      userDto.id,
-      userDto.email,
-      user.tokenVersion,
-    );
-    const refreshToken = this.tokenService.signRefreshToken(
-      userDto.id,
-      userDto.email,
-      user.tokenVersion,
-    );
-    const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
-    const now = new Date();
-
-    const sessionRecord = await this.refreshTokenRepository.createLoginSession({
-      userId: user.id,
-      expectedPasswordHash: user.password,
-      expectedTokenVersion: user.tokenVersion,
-      tokenHash: this.tokenService.hashRefreshToken(refreshToken),
-      expiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
-      now,
-    });
-
-    if (!sessionRecord) {
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_CREDENTIALS);
-    }
-
-    try {
-      await this.refreshTokenRepository.deleteExpired(now);
-    } catch (err) {
-      logger.warn({ err }, 'Failed to clean up expired refresh token records');
-    }
-
-    return {
-      response: {
-        user: userDto,
-        accessToken,
-      },
-      refreshToken,
-      refreshTokenMaxAgeMs,
-    };
   }
 
   private async issueAndStoreOtp(

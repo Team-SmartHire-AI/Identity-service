@@ -28,6 +28,7 @@ export const RESPONSE_MESSAGES = {
   NOT_FOUND: 'Resource not found',
   TOO_MANY_REQUESTS: 'Too many requests. Please try again later',
   INTERNAL_SERVER_ERROR: 'Internal server error',
+  GOOGLE_AUTH_UNAVAILABLE: 'Google sign-in is unavailable',
   routeNotFound: (method: string, path: string): string => `Route ${method} ${path} not found`,
 } as const;
 

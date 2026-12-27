@@ -31,7 +31,10 @@ export function createApp(container: AppContainer = createContainer()): Express 
   });
 
   app.use(API_ROUTES.HEALTH, createHealthRouter(container.healthController));
-  app.use(API_ROUTES.API_V1_PREFIX, createApiRouter(container.authController));
+  app.use(
+    API_ROUTES.API_V1_PREFIX,
+    createApiRouter(container.authController, container.googleController),
+  );
 
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

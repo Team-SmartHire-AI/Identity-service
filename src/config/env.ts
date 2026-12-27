@@ -1,3 +1,4 @@
+import { API_ROUTES } from '../constants/routes.constants.js';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -20,6 +21,9 @@ const originItemSchema = z.string().refine(
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  IDENTITY_ORIGIN: z.string().trim().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   SERVICE_NAME: z.string().trim().min(1).default('repository-pattern-template'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -97,7 +101,42 @@ function parseCorsOrigins(rawCorsOrigin: string): string[] {
   return origins;
 }
 
+export interface GoogleConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  frontend: string;
+}
+
+function googleConfig(
+  data: z.infer<typeof envSchema>,
+  corsOrigins: string[],
+): GoogleConfig | undefined {
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = data;
+  if (!clientId && !clientSecret) return undefined;
+  if (!clientId || !clientSecret)
+    throw new Error('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
+  const identity = data.IDENTITY_ORIGIN ?? `http://localhost:${data.PORT}`;
+  const frontend = data.FRONTEND_URL.replace(/\/+$/, '');
+  for (const origin of [identity, frontend]) {
+    const url = new URL(origin);
+    const loopback =
+      data.NODE_ENV !== 'production' && ['localhost', '127.0.0.1'].includes(url.hostname);
+    if (
+      url.origin !== origin ||
+      !(url.protocol === 'https:' || (loopback && url.protocol === 'http:'))
+    )
+      throw new Error('Google sign-in requires HTTPS origins or local development HTTP');
+  }
+  if (corsOrigins.includes('*') || !corsOrigins.includes(frontend))
+    throw new Error('CORS_ORIGIN must explicitly allow FRONTEND_URL');
+  const redirectUri =
+    identity + API_ROUTES.API_V1_PREFIX + API_ROUTES.AUTH_PREFIX + API_ROUTES.AUTH_GOOGLE_CALLBACK;
+  return { clientId, clientSecret, redirectUri, frontend };
+}
+
 export interface EnvConfig {
+  google?: GoogleConfig;
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
   serviceName: string;
@@ -196,6 +235,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
 
   return {
     nodeEnv: parsed.data.NODE_ENV,
+    google: googleConfig(parsed.data, corsOrigins),
     port: parsed.data.PORT,
     serviceName: parsed.data.SERVICE_NAME,
     logLevel: parsed.data.LOG_LEVEL,
