@@ -23,6 +23,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+  GITHUB_CLIENT_ID: z.string().trim().optional(),
+  GITHUB_CLIENT_SECRET: z.string().trim().optional(),
   IDENTITY_ORIGIN: z.string().trim().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   SERVICE_NAME: z.string().trim().min(1).default('repository-pattern-template'),
@@ -108,14 +110,20 @@ export interface GoogleConfig {
   frontend: string;
 }
 
-function googleConfig(
+export type GithubConfig = GoogleConfig;
+
+function oauthProviderConfig(
+  clientId: string | undefined,
+  clientSecret: string | undefined,
+  callbackPath: string,
+  envVarPrefix: 'GOOGLE' | 'GITHUB',
+  providerLabel: string,
   data: z.infer<typeof envSchema>,
   corsOrigins: string[],
 ): GoogleConfig | undefined {
-  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = data;
   if (!clientId && !clientSecret) return undefined;
   if (!clientId || !clientSecret)
-    throw new Error('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET');
+    throw new Error(`Set both ${envVarPrefix}_CLIENT_ID and ${envVarPrefix}_CLIENT_SECRET`);
   const identity = data.IDENTITY_ORIGIN ?? `http://localhost:${data.PORT}`;
   const frontend = data.FRONTEND_URL.replace(/\/+$/, '');
   for (const origin of [identity, frontend]) {
@@ -126,17 +134,47 @@ function googleConfig(
       url.origin !== origin ||
       !(url.protocol === 'https:' || (loopback && url.protocol === 'http:'))
     )
-      throw new Error('Google sign-in requires HTTPS origins or local development HTTP');
+      throw new Error(`${providerLabel} sign-in requires HTTPS origins or local development HTTP`);
   }
   if (corsOrigins.includes('*') || !corsOrigins.includes(frontend))
     throw new Error('CORS_ORIGIN must explicitly allow FRONTEND_URL');
-  const redirectUri =
-    identity + API_ROUTES.API_V1_PREFIX + API_ROUTES.AUTH_PREFIX + API_ROUTES.AUTH_GOOGLE_CALLBACK;
+  const redirectUri = identity + API_ROUTES.API_V1_PREFIX + API_ROUTES.AUTH_PREFIX + callbackPath;
   return { clientId, clientSecret, redirectUri, frontend };
+}
+
+function googleConfig(
+  data: z.infer<typeof envSchema>,
+  corsOrigins: string[],
+): GoogleConfig | undefined {
+  return oauthProviderConfig(
+    data.GOOGLE_CLIENT_ID,
+    data.GOOGLE_CLIENT_SECRET,
+    API_ROUTES.AUTH_GOOGLE_CALLBACK,
+    'GOOGLE',
+    'Google',
+    data,
+    corsOrigins,
+  );
+}
+
+function githubConfig(
+  data: z.infer<typeof envSchema>,
+  corsOrigins: string[],
+): GithubConfig | undefined {
+  return oauthProviderConfig(
+    data.GITHUB_CLIENT_ID,
+    data.GITHUB_CLIENT_SECRET,
+    API_ROUTES.AUTH_GITHUB_CALLBACK,
+    'GITHUB',
+    'GitHub',
+    data,
+    corsOrigins,
+  );
 }
 
 export interface EnvConfig {
   google?: GoogleConfig;
+  github?: GithubConfig;
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
   serviceName: string;
@@ -236,6 +274,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv = process.env): EnvConfig {
   return {
     nodeEnv: parsed.data.NODE_ENV,
     google: googleConfig(parsed.data, corsOrigins),
+    github: githubConfig(parsed.data, corsOrigins),
     port: parsed.data.PORT,
     serviceName: parsed.data.SERVICE_NAME,
     logLevel: parsed.data.LOG_LEVEL,
