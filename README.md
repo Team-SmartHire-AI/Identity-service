@@ -16,7 +16,10 @@ Use the existing database migrations, including the ADMIN role and token version
    administrator leaves the existing password unchanged. It refuses to promote or
    reactivate existing users. Public OTP and password recovery exclude administrators.
    Keep provisioning secrets out of the production API environment after setup.
-4. Start the API with its regular database, RabbitMQ and signing settings.
+4. To rotate an active admin password, verify DATABASE_URL and ADMIN_EMAIL, set ADMIN_PASSWORD
+   and run `npm run admin:rotate-password`. Each execution updates the password hash,
+   increments the token version and revokes existing sessions in one transaction.
+5. Start the API with its regular database, RabbitMQ and signing settings.
    The provisioning command itself does not require RabbitMQ.
 
 ### Frontend contract

@@ -1,3 +1,6 @@
+import { db as database } from '../src/db/index.js';
+import { AdminPasswordService } from '../src/services/admin-password.service.js';
+import { DrizzleAdminPasswordRepository } from '../src/repositories/implementations/drizzle-admin-password.repository.js';
 import { provisionAdmin } from './admin-account.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -76,6 +79,22 @@ try {
   await authService.logout({ refreshToken: renewed.refreshToken });
   await assert.rejects(authorize(renewed.response.accessToken), { statusCode: 401 });
   console.log('PostgreSQL admin provisioning, login, rotation and revocation passed');
+  const rotation = new AdminPasswordService(
+    new DrizzleAdminPasswordRepository(database),
+    container.passwordHasher,
+  );
+  const before = await adminLogin.login(credentials);
+  const next = { email: adminEmail, password: randomUUID().slice(0, 16) + '!8' };
+  await assert.rejects(rotation.rotate({ ...next, password: 'short' }));
+  assert.equal(await rotation.rotate({ ...next, email }), false);
+  assert.equal(await rotation.rotate(next), true);
+  await assert.rejects(adminLogin.login(credentials), { statusCode: 401 });
+  await assert.rejects(authorize(before.response.accessToken), { statusCode: 401 });
+  await assert.rejects(authService.refreshToken(before.refreshToken), { statusCode: 401 });
+  const after = await adminLogin.login(next);
+  assert.equal((await authorize(after.response.accessToken)).id, id);
+  await authService.logout({ refreshToken: after.refreshToken });
+  console.log('Admin password rotation and session invalidation passed');
   assert(googleAuthService);
   const signIn = () => {
     const { cookie, url: state } = googleAuthService.begin();
