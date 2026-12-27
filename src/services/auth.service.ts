@@ -1,4 +1,3 @@
-import { LoginSessionService, type ILoginSessionService } from './login-session.service.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { APP_LIMITS, LOG_MESSAGES, RESPONSE_MESSAGES } from '../constants/index.js';
@@ -20,7 +19,7 @@ import type { OtpPurpose } from '../models/otp.model.js';
 import type { User, UserRole } from '../models/user.model.js';
 import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface.js';
 import type { IPasswordResetTokenRepository } from '../repositories/interfaces/password-reset-token.repository.interface.js';
-import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.js';
+import type { ILoginSessionService } from './login-session.service.js';
 import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
 import {
   generateNumericOtp,
@@ -32,7 +31,6 @@ import {
 import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.interface.js';
 import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface.js';
 import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
-import type { ITokenService } from './interfaces/token.service.interface.js';
 
 const TEST_MIN_RECOVERY_RESPONSE_MS = 20;
 
@@ -58,14 +56,9 @@ export class AuthService implements IAuthService {
     private readonly userRepository: IUserRepository,
     private readonly otpRepository: IOtpRepository,
     private readonly passwordResetTokenRepository: IPasswordResetTokenRepository,
-    private readonly refreshTokenRepository: IRefreshTokenRepository,
+    private readonly sessions: ILoginSessionService,
     private readonly passwordHasher: IPasswordHasher,
-    private readonly tokenService: ITokenService,
     private readonly authEventPublisher?: IAuthEventPublisher,
-    private readonly sessions: ILoginSessionService = new LoginSessionService(
-      refreshTokenRepository,
-      tokenService,
-    ),
   ) {}
 
   public async register(input: RegisterRequestDto): Promise<RegisterResponseDto> {
@@ -90,12 +83,11 @@ export class AuthService implements IAuthService {
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (!user) {
+    if (!user || user.role === 'ADMIN') {
+      await this.passwordHasher.hash(input.password);
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_CREDENTIALS);
     }
-
-    const passwordMatches = await this.passwordHasher.verify(input.password, user.password);
-    if (!passwordMatches) {
+    if (!(await this.passwordHasher.verify(input.password, user.password))) {
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_CREDENTIALS);
     }
 
@@ -110,120 +102,12 @@ export class AuthService implements IAuthService {
     return this.sessions.create(user);
   }
 
-  public async refreshToken(rawRefreshToken: string | null): Promise<AuthLoginResult> {
-    if (!rawRefreshToken) {
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    const verifiedPayload = this.tokenService.verifyRefreshToken(rawRefreshToken);
-    if (!verifiedPayload) {
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    const tokenHash = this.tokenService.hashRefreshToken(rawRefreshToken);
-    const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
-    const now = new Date();
-
-    if (!storedToken) {
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    // Revoked token reuse indicates replay or session compromise; revoke all active user sessions
-    if (storedToken.revokedAt !== null) {
-      await this.refreshTokenRepository.revokeAllForUser(storedToken.userId, now);
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    if (storedToken.expiresAt.getTime() <= now.getTime()) {
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    const user = await this.userRepository.findById(storedToken.userId);
-    if (!user) {
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    if (user.status === 'SUSPENDED') {
-      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
-      throw AppError.forbidden(RESPONSE_MESSAGES.ACCOUNT_SUSPENDED);
-    }
-
-    if (
-      verifiedPayload.tokenVersion !== undefined &&
-      verifiedPayload.tokenVersion !== user.tokenVersion
-    ) {
-      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    const userDto = AuthMapper.toUserDto(user);
-    const accessToken = this.tokenService.signAccessToken(
-      userDto.id,
-      userDto.email,
-      user.tokenVersion,
-    );
-    const nextRefreshToken = this.tokenService.signRefreshToken(
-      userDto.id,
-      userDto.email,
-      user.tokenVersion,
-    );
-    const nextTokenHash = this.tokenService.hashRefreshToken(nextRefreshToken);
-    const refreshTokenMaxAgeMs = this.tokenService.getRefreshTokenMaxAgeMs();
-
-    const rotated = await this.refreshTokenRepository.rotateToken({
-      userId: user.id,
-      expectedTokenVersion: user.tokenVersion,
-      currentTokenHash: tokenHash,
-      nextTokenHash,
-      nextExpiresAt: new Date(now.getTime() + refreshTokenMaxAgeMs),
-      now,
-    });
-    if (!rotated) {
-      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
-      throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
-    }
-
-    return {
-      response: {
-        user: userDto,
-        accessToken,
-      },
-      refreshToken: nextRefreshToken,
-      refreshTokenMaxAgeMs,
-    };
+  public refreshToken(token: string | null) {
+    return this.sessions.refreshToken(token);
   }
 
-  public async logout(params: LogoutParams): Promise<void> {
-    const now = new Date();
-    const { refreshToken, accessToken, allSessions = false } = params;
-
-    if (allSessions) {
-      let userId: string | null = null;
-
-      if (refreshToken) {
-        const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
-        const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
-        if (storedToken) {
-          userId = storedToken.userId;
-        } else {
-          userId = this.tokenService.verifyRefreshToken(refreshToken)?.sub ?? null;
-        }
-      }
-
-      if (!userId && accessToken) {
-        userId = this.tokenService.verifyAccessToken(accessToken)?.sub ?? null;
-      }
-
-      if (userId) {
-        await this.refreshTokenRepository.revokeAllForUser(userId, now);
-      }
-      return;
-    }
-
-    if (refreshToken) {
-      const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
-      await this.refreshTokenRepository.revokeByTokenHash(tokenHash, now);
-    }
+  public logout(params: LogoutParams) {
+    return this.sessions.logout(params);
   }
 
   public async verifyOtp(input: VerifyOtpRequestDto): Promise<VerifyOtpResponseDto> {
@@ -231,7 +115,7 @@ export class AuthService implements IAuthService {
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (!user) {
+    if (!user || user.role === 'ADMIN') {
       throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
     }
 
@@ -313,6 +197,7 @@ export class AuthService implements IAuthService {
 
       if (
         !user ||
+        user.role === 'ADMIN' ||
         user.status === 'SUSPENDED' ||
         (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED')
       ) {
@@ -332,7 +217,7 @@ export class AuthService implements IAuthService {
       const normalizedEmail = input.email.trim().toLowerCase();
       const user = await this.userRepository.findByEmail(normalizedEmail);
 
-      if (!user || user.status === 'SUSPENDED') {
+      if (!user || user.role === 'ADMIN' || user.status === 'SUSPENDED') {
         // Match OTP hashing work and return identically to prevent account enumeration
         hashOtp('000000', env.otpHmacSecret);
         return;
@@ -357,7 +242,7 @@ export class AuthService implements IAuthService {
     }
 
     const user = await this.userRepository.findById(tokenRecord.userId);
-    if (!user || user.status === 'SUSPENDED') {
+    if (!user || user.role === 'ADMIN' || user.status === 'SUSPENDED') {
       throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
     }
 

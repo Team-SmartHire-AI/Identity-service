@@ -1,6 +1,12 @@
 export const RESPONSE_MESSAGES = {
   HEALTH_OK: 'Service is healthy',
   REGISTER_SUCCESS: 'Account created successfully',
+  AUTHENTICATION_REQUIRED: 'Authentication required',
+  SESSION_EXPIRED: 'Session expired',
+  ADMIN_SESSION_REQUIRED: 'Admin session required',
+  ACCOUNT_INACTIVE: 'Account is inactive',
+  ADMIN_REQUIRED: 'Active administrator access required',
+  ADMIN_ME: 'Admin profile retrieved successfully',
   LOGIN_SUCCESS: 'Signed in successfully',
   REFRESH_SUCCESS: 'Access token refreshed successfully',
   LOGOUT_SUCCESS: 'Logged out successfully',

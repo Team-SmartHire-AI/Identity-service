@@ -1,3 +1,4 @@
+import { provisionAdmin } from './admin-account.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { env } from '../src/config/env.js';
@@ -20,14 +21,22 @@ if (
 
 try {
   const identity = { sub: randomUUID(), email: randomUUID() + '@example.invalid' };
-  const { authService, tokenService, userRepository, googleAuthService, googleUserRepository } =
-    createContainer({
-      // Only the browser and Google exchange are simulated. Use the production repositories.
-      googleProvider: {
-        authorizationUrl: (state) => state,
-        exchange: async () => identity,
-      },
-    });
+  const container = createContainer({
+    // Only the browser and Google exchange are simulated. Use the production repositories.
+    googleProvider: {
+      authorizationUrl: (state) => state,
+      exchange: async () => identity,
+    },
+  });
+  const {
+    authService,
+    tokenService,
+    userRepository,
+    googleAuthService,
+    googleUserRepository,
+    adminLogin,
+    adminAuthorization,
+  } = container;
   const channel = await getRabbitMqChannel();
   const { queue } = await channel.assertQueue('', { exclusive: true });
   await channel.bindQueue(queue, env.rabbitmqExchange, ROUTING_KEYS.OTP_EMAIL_REQUESTED);
@@ -54,6 +63,19 @@ try {
   console.log(
     'PostgreSQL registration, RabbitMQ OTP verification, login, rotation and logout passed',
   );
+  const { id, email: adminEmail, password: adminPassword } = await provisionAdmin(container);
+  const credentials = { email: adminEmail, password: adminPassword };
+  await assert.rejects(adminLogin.login({ email, password }), { statusCode: 401 });
+  await assert.rejects(authService.login(credentials), { statusCode: 401 });
+  const admin = await adminLogin.login(credentials);
+  const authorize = (token: string) => adminAuthorization.authorize(token);
+  assert.equal((await authorize(admin.response.accessToken)).id, id);
+  const renewed = await authService.refreshToken(admin.refreshToken);
+  await assert.rejects(authorize(admin.response.accessToken), { statusCode: 401 });
+  assert.equal((await authorize(renewed.response.accessToken)).id, id);
+  await authService.logout({ refreshToken: renewed.refreshToken });
+  await assert.rejects(authorize(renewed.response.accessToken), { statusCode: 401 });
+  console.log('PostgreSQL admin provisioning, login, rotation and revocation passed');
   assert(googleAuthService);
   const signIn = () => {
     const { cookie, url: state } = googleAuthService.begin();

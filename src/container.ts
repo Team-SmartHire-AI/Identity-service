@@ -1,3 +1,8 @@
+import { AdminLoginService, type IAdminLoginService } from './services/admin-login.service.js';
+import {
+  AdminAuthorizationService,
+  type IAdminAuthorizationService,
+} from './services/admin-authorization.service.js';
 import { GoogleAuthController } from './controllers/google-auth.controller.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
 import type { IGoogleUserRepository } from './repositories/interfaces/google-user.repository.interface.js';
@@ -11,6 +16,8 @@ import {
   LoginSessionService,
   type ILoginSessionService,
 } from './services/login-session.service.js';
+import type { RequestHandler } from 'express';
+import { requireAdmin } from './middlewares/require-admin.middleware.js';
 import { env } from './config/env.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { HealthController } from './controllers/health.controller.js';
@@ -39,6 +46,9 @@ import { HmacTokenService } from './services/token.service.js';
 
 export interface AppContainer {
   sessions: ILoginSessionService;
+  adminLogin: IAdminLoginService;
+  adminAuthorization: IAdminAuthorizationService;
+  adminGuard: RequestHandler;
   googleUserRepository: IGoogleUserRepository;
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
@@ -82,7 +92,13 @@ export function createContainer(
     });
   const authEventPublisher = overrides.authEventPublisher ?? new RabbitMqAuthEventPublisher();
   const sessions =
-    overrides.sessions ?? new LoginSessionService(refreshTokenRepository, tokenService);
+    overrides.sessions ??
+    new LoginSessionService(userRepository, refreshTokenRepository, tokenService);
+  const adminLogin =
+    overrides.adminLogin ?? new AdminLoginService(userRepository, passwordHasher, sessions);
+  const adminAuthorization =
+    overrides.adminAuthorization ??
+    new AdminAuthorizationService(tokenService, userRepository, refreshTokenRepository);
   const googleUserRepository =
     overrides.googleUserRepository ?? new DrizzleGoogleUserRepository(db);
   const googleProvider =
@@ -102,16 +118,17 @@ export function createContainer(
       userRepository,
       otpRepository,
       passwordResetTokenRepository,
-      refreshTokenRepository,
-      passwordHasher,
-      tokenService,
-      authEventPublisher,
       sessions,
+      passwordHasher,
+      authEventPublisher,
     );
-  const authController = overrides.authController ?? new AuthController(authService);
+  const authController = overrides.authController ?? new AuthController(authService, adminLogin);
 
   return {
     sessions,
+    adminLogin,
+    adminAuthorization,
+    adminGuard: overrides.adminGuard ?? requireAdmin(adminAuthorization),
     googleUserRepository,
     googleProvider,
     googleAuthService,
