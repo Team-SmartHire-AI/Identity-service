@@ -76,7 +76,7 @@ async function startTestApp(
       githubProvider: provider,
     },
     undefined,
-    configure ? githubConfig : undefined,
+    configure ? githubConfig : null,
   );
 
   const app = createApp(container);

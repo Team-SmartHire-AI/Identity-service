@@ -74,7 +74,7 @@ export type ContainerOverrides = Partial<AppContainer>;
 export function createContainer(
   overrides: ContainerOverrides = {},
   googleConfig = env.google,
-  githubConfig = env.github,
+  githubConfig: typeof env.github | null = env.github,
 ): AppContainer {
   const healthService = overrides.healthService ?? new HealthService(env.serviceName);
   const healthController = overrides.healthController ?? new HealthController(healthService);
@@ -112,17 +112,18 @@ export function createContainer(
       new GoogleAuthController(googleAuthService, googleConfig));
   const githubUserRepository =
     overrides.githubUserRepository ?? new DrizzleGithubUserRepository(db);
+  const resolvedGithubConfig = githubConfig ?? undefined;
   const githubProvider =
-    overrides.githubProvider ?? (githubConfig && new GithubProvider(githubConfig));
+    overrides.githubProvider ?? (resolvedGithubConfig && new GithubProvider(resolvedGithubConfig));
   const githubAuthService =
     overrides.githubAuthService ??
     (githubProvider &&
       new GithubAuthService(githubProvider, githubUserRepository, passwordHasher, sessions));
   const githubController =
     overrides.githubController ??
-    (githubConfig &&
+    (resolvedGithubConfig &&
       githubAuthService &&
-      new GithubAuthController(githubAuthService, githubConfig));
+      new GithubAuthController(githubAuthService, resolvedGithubConfig));
   const authService =
     overrides.authService ??
     new AuthService(
