@@ -14,7 +14,7 @@ export class AdminProvisioningService {
   constructor(
     private readonly users: Pick<IUserRepository, 'findByEmail' | 'createUser'>,
     private readonly hasher: Pick<IPasswordHasher, 'hash'>,
-  ) { }
+  ) {}
 
   async provision(input: z.input<typeof adminCredentials>) {
     const { email, name, password } = adminCredentials.parse(input);
