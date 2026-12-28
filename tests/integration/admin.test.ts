@@ -1,3 +1,4 @@
+import { ADMIN_LOGIN_LIMITS } from '../../src/routes/admin.routes.js';
 import { provisionAdmin } from '../admin-account.js';
 import { API_ROUTES as routes } from '../../src/constants/index.js';
 import { once } from 'node:events';
@@ -107,6 +108,40 @@ test('admin workspace requires an active, provisioned admin and a current sessio
     await users.update(admin.id, { role: 'ADMIN' });
     expect((await auth(routes.AUTH_LOGOUT)).status()).toBe(200);
     expect((await me(next)).status()).toBe(401);
+  } finally {
+    server.close();
+  }
+});
+
+test('admin login limits normalized accounts and IPs before expensive password checks', async ({
+  request,
+}) => {
+  const users = new InMemoryUserRepository();
+  const container = createContainer({ userRepository: users });
+  const server = createApp(container).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw Error('Missing server address');
+    const url =
+      'http://127.0.0.1:' +
+      address.port +
+      routes.API_V1_PREFIX +
+      routes.ADMIN_PREFIX +
+      routes.AUTH_LOGIN;
+    const email = randomUUID() + '@example.invalid';
+    const login = (value?: string) =>
+      request.post(url, { data: { email: value, password: 'incorrect!12' } });
+    for (let i = 0; i < ADMIN_LOGIN_LIMITS.account; i++) {
+      expect((await login(email)).status()).toBe(401);
+    }
+    const blocked = await login(email.toUpperCase());
+    expect(blocked.status()).toBe(429);
+    expect(blocked.headers()['retry-after']).toBeTruthy();
+    for (let i = ADMIN_LOGIN_LIMITS.account + 1; i < ADMIN_LOGIN_LIMITS.ip; i++) {
+      expect((await login()).status()).toBe(400);
+    }
+    expect((await login()).status()).toBe(429);
   } finally {
     server.close();
   }

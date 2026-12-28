@@ -4,10 +4,21 @@ import {
   type IAdminAuthorizationService,
 } from './services/admin-authorization.service.js';
 import { GoogleAuthController } from './controllers/google-auth.controller.js';
+import { GithubAuthController } from './controllers/github-auth.controller.js';
+import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
+import { DrizzleOAuthStateRepository } from './repositories/implementations/drizzle-oauth-state.repository.js';
+import type { IGithubUserRepository } from './repositories/interfaces/github-user.repository.interface.js';
 import type { IGoogleUserRepository } from './repositories/interfaces/google-user.repository.interface.js';
+import type { IOAuthStateRepository } from './repositories/interfaces/oauth-state.repository.interface.js';
+import { GithubProvider } from './services/github.provider.js';
+import { GithubAuthService } from './services/github-auth.service.js';
 import { GoogleProvider } from './services/google.provider.js';
 import { GoogleAuthService } from './services/google-auth.service.js';
+import type {
+  IGithubAuthService,
+  IGithubProvider,
+} from './services/interfaces/github-auth.interface.js';
 import type {
   IGoogleAuthService,
   IGoogleProvider,
@@ -53,6 +64,11 @@ export interface AppContainer {
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
   googleController?: Pick<GoogleAuthController, 'start' | 'callback'>;
+  githubUserRepository: IGithubUserRepository;
+  oauthStateRepository: IOAuthStateRepository;
+  githubProvider?: IGithubProvider;
+  githubAuthService?: IGithubAuthService;
+  githubController?: Pick<GithubAuthController, 'start' | 'callback'>;
   healthService: IHealthService;
   healthController: IHealthController;
   userRepository: IUserRepository;
@@ -71,6 +87,7 @@ export type ContainerOverrides = Partial<AppContainer>;
 export function createContainer(
   overrides: ContainerOverrides = {},
   googleConfig = env.google,
+  githubConfig: typeof env.github | null = env.github,
 ): AppContainer {
   const healthService = overrides.healthService ?? new HealthService(env.serviceName);
   const healthController = overrides.healthController ?? new HealthController(healthService);
@@ -112,6 +129,28 @@ export function createContainer(
     (googleConfig &&
       googleAuthService &&
       new GoogleAuthController(googleAuthService, googleConfig));
+  const githubUserRepository =
+    overrides.githubUserRepository ?? new DrizzleGithubUserRepository(db);
+  const oauthStateRepository =
+    overrides.oauthStateRepository ?? new DrizzleOAuthStateRepository(db);
+  const resolvedGithubConfig = githubConfig ?? undefined;
+  const githubProvider =
+    overrides.githubProvider ?? (resolvedGithubConfig && new GithubProvider(resolvedGithubConfig));
+  const githubAuthService =
+    overrides.githubAuthService ??
+    (githubProvider &&
+      new GithubAuthService(
+        githubProvider,
+        githubUserRepository,
+        passwordHasher,
+        sessions,
+        oauthStateRepository,
+      ));
+  const githubController =
+    overrides.githubController ??
+    (resolvedGithubConfig &&
+      githubAuthService &&
+      new GithubAuthController(githubAuthService, resolvedGithubConfig));
   const authService =
     overrides.authService ??
     new AuthService(
@@ -133,6 +172,11 @@ export function createContainer(
     googleProvider,
     googleAuthService,
     googleController,
+    githubUserRepository,
+    oauthStateRepository,
+    githubProvider,
+    githubAuthService,
+    githubController,
     healthService,
     healthController,
     userRepository,

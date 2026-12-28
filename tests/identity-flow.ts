@@ -79,6 +79,22 @@ try {
   await authService.logout({ refreshToken: renewed.refreshToken });
   await assert.rejects(authorize(renewed.response.accessToken), { statusCode: 401 });
   console.log('PostgreSQL admin provisioning, login, rotation and revocation passed');
+  const independent = await adminLogin.login(credentials);
+  const original = await adminLogin.login(credentials);
+  const child = await authService.refreshToken(original.refreshToken);
+  const leaf = await authService.refreshToken(child.refreshToken);
+  await assert.rejects(authService.refreshToken(original.refreshToken), { statusCode: 401 });
+  await assert.rejects(authService.refreshToken(leaf.refreshToken), { statusCode: 401 });
+  await assert.rejects(authorize(leaf.response.accessToken), { statusCode: 401 });
+  await authService.refreshToken(independent.refreshToken);
+  for (const change of [{ status: 'SUSPENDED' }, { role: 'CANDIDATE' }] as const) {
+    const session = await adminLogin.login(credentials);
+    await userRepository.update(id, change);
+    await userRepository.update(id, { status: 'ACTIVE', role: 'ADMIN' });
+    await assert.rejects(authorize(session.response.accessToken), { statusCode: 401 });
+    await assert.rejects(authService.refreshToken(session.refreshToken), { statusCode: 401 });
+  }
+  console.log('Session isolation and permanent invalidation passed');
   const rotation = new AdminPasswordService(
     new DrizzleAdminPasswordRepository(database),
     container.passwordHasher,

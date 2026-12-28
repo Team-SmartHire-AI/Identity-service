@@ -53,6 +53,7 @@ it('verifies legacy and current scrypt records', async () => {
   const salt = 'a'.repeat(32);
   const legacy = salt + ':' + scryptSync(input.password, salt, 64).toString('hex');
   expect(await hasher.verify(input.password, legacy)).toBe(true);
+  expect(await hasher.verify('wrong', legacy)).toBe(false);
   const current = await hasher.hash(input.password);
   expect(current.startsWith('scrypt-v2:')).toBe(true);
   expect(await hasher.verify(input.password, current)).toBe(true);

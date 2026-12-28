@@ -34,7 +34,7 @@ Use the existing database migrations, including the ADMIN role and token version
 Use a single refresh request when restoring a session. Rotation invalidates the previous
 admin access token. The protected router checks the current user, role, active status,
 token version and session on every request. Missing or expired credentials return 401.
-Candidates, recruiters and suspended administrators cannot access workspace data (403).
+Role and status checks return 403. Already invalidated sessions return 401.
 Enforce the same guard on any future admin API and gate frontend routes before rendering.
 
 ### Admin security boundaries
@@ -49,8 +49,18 @@ Enforce the same guard on any future admin API and gate frontend routes before r
   CORS_ORIGIN. Originless clients can still authenticate. Cross-site requests with
   missing Origin and cross-site Fetch Metadata are rejected. Use HTTPS in production.
 - New password hashes use versioned scrypt (N=32768, r=8, p=3). The verifier still
-  accepts older hashes. Deploy readers that support this format before rolling
-  back to older service versions or sharing the database between versions.
+  accepts legacy salt:hash records. For a rolling deployment, first backport the
+  dual-format verifier to every instance while retaining the legacy writer. Then
+  deploy the v2 writer. Once v2 records exist, roll back only to the dual-reader
+  build. Older readers cannot authenticate accounts with v2 hashes.
+- Apply `npm run db:migrate` before deployment. Migration 0010 installs a trigger
+  that increments token_version and revokes refresh sessions atomically on any
+  role change or transition out of ACTIVE. Schema push alone omits the trigger.
+- Replaying a rotated refresh token revokes the chain from that login. Other
+  logins survive. Explicit logout everywhere still revokes all sessions.
+- Admin login allows 10 failures per normalized email and 30 per client IP per
+  15 minutes. Excess requests receive 429 and Retry-After. Counters are local to
+  each process and reset on restart. Use shared gateway limits across replicas.
 - Enforce login throttling at the API gateway and restrict direct service access.
   Require an additional factor for privileged access before production rollout.
   This service currently verifies only a password during admin login.
@@ -101,3 +111,11 @@ CI requires no production secrets or customer records. To reproduce this locally
 Docker Compose v2, use `GITHUB_ACTIONS=true npm test` in a clean checkout without a
 local .env. Ordinary local `npm test` uses the configured environment and requires
 DATABASE_URL and RABBITMQ_URL.
+
+### Postman session check
+
+Run `tests/postman/admin.postman_collection.json` in Postman or Newman against an
+isolated service. Set baseUrl to the service origin without a trailing slash and
+supply adminEmail and adminPassword privately for a provisioned test account.
+Enable the cookie jar. The collection logs in, accesses the workspace, refreshes,
+checks access again, logs out and verifies rejection of the revoked access token.

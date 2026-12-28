@@ -6,7 +6,11 @@ export function checkAuthOrigin(allowedOrigins: readonly string[]): RequestHandl
   return (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     // Google returns via a cross-site navigation. OAuth state and PKCE protect this callback.
-    if (req.method === 'GET' && req.path === API_ROUTES.AUTH_GOOGLE_CALLBACK) return next();
+    if (
+      req.method === 'GET' &&
+      (req.path === API_ROUTES.AUTH_GOOGLE_CALLBACK || req.path === API_ROUTES.AUTH_GITHUB_CALLBACK)
+    )
+      return next();
     const origin = req.get('origin');
     // Reject browser form posts from untrusted origins even when CORS blocks reading the response.
     if (
