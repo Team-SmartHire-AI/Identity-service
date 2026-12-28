@@ -1,3 +1,4 @@
+import { LoginSessionService } from '../../src/services/login-session.service.js';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '../../src/config/env.js';
 import { HTTP_STATUS } from '../../src/constants/index.js';
@@ -47,9 +48,8 @@ function createTestAuthService(
       userRepository,
       otpRepository,
       passwordResetTokenRepository,
-      refreshTokenRepository,
+      new LoginSessionService(userRepository, refreshTokenRepository, tokenService),
       passwordHasher,
-      tokenService,
       publisher,
     ),
     publishUserRegistered,
@@ -719,9 +719,8 @@ describe('AuthService', () => {
       userRepository,
       otpRepository,
       passwordResetTokenRepository,
-      refreshTokenRepository,
+      new LoginSessionService(userRepository, refreshTokenRepository, tokenService),
       passwordHasher,
-      tokenService,
     );
 
     await expect(

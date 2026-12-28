@@ -7,6 +7,8 @@ export const API_ROUTES = {
   AUTH_RECRUITER_REGISTER: '/recruiter-register',
   AUTH_VERIFY_OTP: '/verify-otp',
   AUTH_RESEND_OTP: '/resend-otp',
+  ADMIN_PREFIX: '/admin',
+  ADMIN_ME: '/me',
   AUTH_GOOGLE: '/google',
   AUTH_GOOGLE_CALLBACK: '/google/callback',
   AUTH_GITHUB: '/github',

@@ -119,7 +119,7 @@ export class InMemoryRefreshTokenRepository
         const currentUser = await this.userRepository.findById(input.userId);
         if (
           !currentUser ||
-          currentUser.status === 'SUSPENDED' ||
+          currentUser.status !== 'ACTIVE' ||
           currentUser.tokenVersion !== input.expectedTokenVersion
         ) {
           return null;

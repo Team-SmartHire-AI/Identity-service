@@ -1,3 +1,4 @@
+import { LoginSessionService } from '../../src/services/login-session.service.js';
 import { describe, expect, it, vi } from 'vitest';
 import { env } from '../../src/config/env.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../src/constants/index.js';
@@ -41,9 +42,8 @@ function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
     userRepository,
     otpRepository,
     passwordResetTokenRepository,
-    refreshTokenRepository,
+    new LoginSessionService(userRepository, refreshTokenRepository, tokenService),
     passwordHasher,
-    tokenService,
     publisher,
   );
 

@@ -29,7 +29,7 @@ export function isBusinessEmail(email: string): boolean {
   return !PERSONAL_EMAIL_DOMAINS.has(domain);
 }
 
-const passwordPolicySchema = z
+export const passwordPolicySchema = z
   .string({ error: VALIDATION_MESSAGES.PASSWORD_REQUIRED })
   .min(8, VALIDATION_MESSAGES.PASSWORD_MIN_LENGTH)
   .max(20, VALIDATION_MESSAGES.PASSWORD_MAX_LENGTH)

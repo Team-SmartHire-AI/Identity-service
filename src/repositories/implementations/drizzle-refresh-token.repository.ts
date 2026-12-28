@@ -153,7 +153,7 @@ export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
 
       if (
         !lockedUser ||
-        lockedUser.status === 'SUSPENDED' ||
+        lockedUser.status !== 'ACTIVE' ||
         lockedUser.tokenVersion !== input.expectedTokenVersion
       ) {
         return null;

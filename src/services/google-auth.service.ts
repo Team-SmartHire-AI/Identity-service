@@ -14,7 +14,7 @@ export class GoogleAuthService implements IGoogleAuthService {
     private readonly provider: IGoogleProvider,
     private readonly users: IGoogleUserRepository,
     private readonly hasher: IPasswordHasher,
-    private readonly sessions: ILoginSessionService,
+    private readonly sessions: Pick<ILoginSessionService, 'create'>,
   ) {}
 
   begin() {
