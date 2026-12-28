@@ -89,7 +89,7 @@ const fakeHasher: IPasswordHasher = {
   verify: vi.fn(async () => true),
 };
 
-const fakeSessions: Pick<ILoginSessionService, 'create'> = {
+const fakeSessions: ILoginSessionService = {
   create: vi.fn(async (user: User) => ({
     response: {
       accessToken: `access-${user.id}`,
@@ -98,6 +98,8 @@ const fakeSessions: Pick<ILoginSessionService, 'create'> = {
     refreshToken: `refresh-${user.id}`,
     refreshTokenMaxAgeMs: 60_000,
   })),
+  refreshToken: vi.fn(),
+  logout: vi.fn(),
 };
 
 class InMemoryOAuthStateRepository implements IOAuthStateRepository {

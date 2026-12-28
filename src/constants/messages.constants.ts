@@ -7,6 +7,8 @@ export const RESPONSE_MESSAGES = {
   ACCOUNT_INACTIVE: 'Account is inactive',
   ADMIN_REQUIRED: 'Active administrator access required',
   ADMIN_ME: 'Admin profile retrieved successfully',
+  ADMIN_PROFILE_RETRIEVED: 'Admin profile retrieved successfully',
+  ADMIN_PROFILE_UPDATED: 'Admin profile updated successfully',
   LOGIN_SUCCESS: 'Signed in successfully',
   REFRESH_SUCCESS: 'Access token refreshed successfully',
   LOGOUT_SUCCESS: 'Logged out successfully',
@@ -54,6 +56,8 @@ export const VALIDATION_MESSAGES = {
   PASSWORD_MAX_LENGTH: 'Password must not exceed 20 characters',
   PASSWORD_NUMBER_REQUIRED: 'Password must contain at least one number',
   PASSWORD_SPECIAL_REQUIRED: 'Password must contain at least one special character',
+  ADMIN_NAME_REQUIRED: 'Admin name is required',
+  ADMIN_NAME_MIN: 'Admin name must be at least 2 characters',
 } as const;
 
 export const LOG_MESSAGES = {

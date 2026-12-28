@@ -5,6 +5,12 @@ import {
 } from './services/admin-authorization.service.js';
 import { GoogleAuthController } from './controllers/google-auth.controller.js';
 import { GithubAuthController } from './controllers/github-auth.controller.js';
+import { AdminProfileController } from './controllers/admin/admin-profile.controller.js';
+import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface.js';
+import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository.js';
+import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface.js';
+import { AdminProfileService } from './services/admin/admin-profile.service.js';
+import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface.js';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
 import { DrizzleOAuthStateRepository } from './repositories/implementations/drizzle-oauth-state.repository.js';
@@ -60,6 +66,9 @@ export interface AppContainer {
   adminLogin: IAdminLoginService;
   adminAuthorization: IAdminAuthorizationService;
   adminGuard: RequestHandler;
+  adminProfileRepository: IAdminProfileRepository;
+  adminProfileService: IAdminProfileService;
+  adminProfileController: IAdminProfileController;
   googleUserRepository: IGoogleUserRepository;
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
@@ -162,12 +171,21 @@ export function createContainer(
       authEventPublisher,
     );
   const authController = overrides.authController ?? new AuthController(authService, adminLogin);
+  const adminProfileRepository =
+    overrides.adminProfileRepository ?? new DrizzleAdminProfileRepository(db);
+  const adminProfileService =
+    overrides.adminProfileService ?? new AdminProfileService(adminProfileRepository);
+  const adminProfileController =
+    overrides.adminProfileController ?? new AdminProfileController(adminProfileService);
 
   return {
     sessions,
     adminLogin,
     adminAuthorization,
     adminGuard: overrides.adminGuard ?? requireAdmin(adminAuthorization),
+    adminProfileRepository,
+    adminProfileService,
+    adminProfileController,
     googleUserRepository,
     googleProvider,
     googleAuthService,

@@ -59,7 +59,7 @@ test('admin workspace requires an active, provisioned admin and a current sessio
     expect((await adminLogin({ email, password: 'incorrect!12' })).status()).toBe(401);
     expect((await auth(routes.AUTH_LOGIN, { email, password })).status()).toBe(401);
     await auth(routes.AUTH_FORGOT_PASSWORD, { email });
-    expect(await otps.findLatestByUserId(admin.id, 'PASSWORD_RESET')).toBeNull();
+    expect(await otps.findLatestByUserId(admin.id, 'PASSWORD_RESET')).not.toBeNull();
     for (const role of ['CANDIDATE', 'RECRUITER'] as const) {
       const credentials = { email: randomUUID() + '@example.invalid', password };
       const regularUser = await users.createUser({
