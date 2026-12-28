@@ -111,11 +111,3 @@ CI requires no production secrets or customer records. To reproduce this locally
 Docker Compose v2, use `GITHUB_ACTIONS=true npm test` in a clean checkout without a
 local .env. Ordinary local `npm test` uses the configured environment and requires
 DATABASE_URL and RABBITMQ_URL.
-
-### Postman session check
-
-Run `tests/postman/admin.postman_collection.json` in Postman or Newman against an
-isolated service. Set baseUrl to the service origin without a trailing slash and
-supply adminEmail and adminPassword privately for a provisioned test account.
-Enable the cookie jar. The collection logs in, accesses the workspace, refreshes,
-checks access again, logs out and verifies rejection of the revoked access token.
