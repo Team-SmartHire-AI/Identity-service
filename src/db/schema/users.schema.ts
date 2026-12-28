@@ -14,6 +14,7 @@ export const users = pgTable('users', {
   name: varchar('name', { length: 255 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   googleSubject: varchar('google_subject', { length: 255 }).unique(),
+  githubId: varchar('github_id', { length: 255 }).unique(),
   password: varchar('password', { length: 255 }).notNull(),
   role: userRoleEnum('role').default('CANDIDATE').notNull(),
   status: userStatusEnum('status').default('UNVERIFIED').notNull(),
