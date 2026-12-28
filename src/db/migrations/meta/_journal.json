@@ -71,6 +71,13 @@
       "when": 1798395497793,
       "tag": "0009_charming_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798453088187,
+      "tag": "0010_invalidate_sessions",
+      "breakpoints": true
     }
   ]
 }

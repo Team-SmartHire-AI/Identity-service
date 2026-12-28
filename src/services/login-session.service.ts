@@ -84,9 +84,10 @@ export class LoginSessionService implements ILoginSessionService {
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
-    // Revoked token reuse indicates replay or session compromise; revoke all active user sessions
+    // A replay compromises only the chain descended from this login.
     if (storedToken.revokedAt !== null) {
-      await this.refreshTokenRepository.revokeAllForUser(storedToken.userId, now);
+      if (storedToken.replacedByTokenHash)
+        await this.refreshTokenRepository.revokeFamily(storedToken.userId, tokenHash, now);
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
@@ -100,7 +101,6 @@ export class LoginSessionService implements ILoginSessionService {
     }
 
     if (user.status !== 'ACTIVE') {
-      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
       throw AppError.forbidden(
         user.status === 'SUSPENDED'
           ? RESPONSE_MESSAGES.ACCOUNT_SUSPENDED
@@ -114,7 +114,6 @@ export class LoginSessionService implements ILoginSessionService {
       (verifiedPayload.tokenVersion !== undefined &&
         verifiedPayload.tokenVersion !== user.tokenVersion)
     ) {
-      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
@@ -137,7 +136,6 @@ export class LoginSessionService implements ILoginSessionService {
       now,
     });
     if (!rotated) {
-      await this.refreshTokenRepository.revokeAllForUser(user.id, now);
       throw AppError.unauthorized(RESPONSE_MESSAGES.INVALID_REFRESH_TOKEN);
     }
 
@@ -167,15 +165,29 @@ export class LoginSessionService implements ILoginSessionService {
       if (refreshToken) {
         const tokenHash = this.tokenService.hashRefreshToken(refreshToken);
         const storedToken = await this.refreshTokenRepository.findByTokenHash(tokenHash);
-        if (storedToken) {
+        if (
+          storedToken &&
+          !storedToken.revokedAt &&
+          storedToken.expiresAt > now &&
+          this.tokenService.verifyRefreshToken(refreshToken)?.sub === storedToken.userId
+        ) {
           userId = storedToken.userId;
-        } else {
-          userId = this.tokenService.verifyRefreshToken(refreshToken)?.sub ?? null;
         }
       }
 
       if (!userId && accessToken) {
-        userId = this.tokenService.verifyAccessToken(accessToken)?.sub ?? null;
+        const claims = this.tokenService.verifyAccessToken(accessToken);
+        if (claims) {
+          const user = await this.userRepository.findById(claims.sub);
+          if (user?.status === 'ACTIVE' && user.tokenVersion === claims.tokenVersion) {
+            if (user.role !== 'ADMIN') userId = user.id;
+            else if (claims.sessionId) {
+              const session = await this.refreshTokenRepository.findById(claims.sessionId);
+              if (session?.userId === user.id && !session.revokedAt && session.expiresAt > now)
+                userId = user.id;
+            }
+          }
+        }
       }
 
       if (userId) {

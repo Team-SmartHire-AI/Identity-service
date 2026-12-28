@@ -591,16 +591,15 @@ describe('AuthService', () => {
     expect(rotated.refreshToken).not.toBe(firstLogin.refreshToken);
     expect(rotated.response.accessToken.split('.')).toHaveLength(3);
 
-    // Reusing an already-rotated token triggers replay detection and revokes all user sessions
+    // Reusing an already-rotated token triggers replay detection and revokes its successor
     await expect(authService.refreshToken(firstLogin.refreshToken)).rejects.toMatchObject({
       statusCode: HTTP_STATUS.UNAUTHORIZED,
     });
     await expect(authService.refreshToken(rotated.refreshToken)).rejects.toMatchObject({
       statusCode: HTTP_STATUS.UNAUTHORIZED,
     });
-    await expect(authService.refreshToken(secondLogin.refreshToken)).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.UNAUTHORIZED,
-    });
+    await authService.logout({ refreshToken: firstLogin.refreshToken, allSessions: true });
+    await expect(authService.refreshToken(secondLogin.refreshToken)).resolves.toBeDefined();
 
     // Fresh login + logout invalidates the active session token
     const freshLogin = await authService.login({
@@ -629,7 +628,7 @@ describe('AuthService', () => {
       statusCode: HTTP_STATUS.UNAUTHORIZED,
     });
 
-    // Concurrent refresh with the same token allows at most one rotation and triggers replay revocation
+    // Concurrent refresh with the same token allows at most one rotation and preserves the winning rotation
     const concurrentSession = await authService.login({
       email: 'jane@example.com',
       password: 'Password1',
@@ -646,9 +645,7 @@ describe('AuthService', () => {
     );
     await expect(
       authService.refreshToken(winningRotation!.value.refreshToken),
-    ).rejects.toMatchObject({
-      statusCode: HTTP_STATUS.UNAUTHORIZED,
-    });
+    ).resolves.toBeDefined();
   });
 
   it('registers a recruiter with RECRUITER role, UNVERIFIED status, hashed password, and publishes OTP event', async () => {

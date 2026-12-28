@@ -156,6 +156,18 @@ export class InMemoryRefreshTokenRepository
     });
   }
 
+  public async revokeFamily(userId: string, tokenHash: string, now: Date): Promise<void> {
+    const seen = new Set<string>();
+    let hash: string | null = tokenHash;
+    while (hash && !seen.has(hash)) {
+      seen.add(hash);
+      const token = await this.findByTokenHash(hash);
+      if (!token || token.userId !== userId) return;
+      await this.revokeByTokenHash(hash, now);
+      hash = token.replacedByTokenHash;
+    }
+  }
+
   public async revokeAllForUser(userId: string, revokedAt: Date): Promise<number> {
     const allTokens = await this.findAll();
     let revokedCount = 0;

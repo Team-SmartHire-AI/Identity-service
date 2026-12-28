@@ -16,7 +16,7 @@ export class GithubAuthService implements IGithubAuthService {
     private readonly provider: IGithubProvider,
     private readonly users: IGithubUserRepository,
     private readonly hasher: IPasswordHasher,
-    private readonly sessions: ILoginSessionService,
+    private readonly sessions: Pick<ILoginSessionService, 'create'>,
     private readonly states: IOAuthStateRepository,
   ) {}
 
