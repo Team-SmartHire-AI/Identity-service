@@ -6,7 +6,7 @@ import { z } from 'zod';
 export const adminCredentials = z.object({
   email: z.string().trim().toLowerCase().email().max(255),
   name: z.string().trim().min(2).max(255).default('Platform Admin'),
-  password: passwordPolicySchema.min(15),
+  password: passwordPolicySchema.min(8),
 });
 
 // Only the operator CLI constructs this service. The HTTP container cannot provision admins.
@@ -14,7 +14,7 @@ export class AdminProvisioningService {
   constructor(
     private readonly users: Pick<IUserRepository, 'findByEmail' | 'createUser'>,
     private readonly hasher: Pick<IPasswordHasher, 'hash'>,
-  ) {}
+  ) { }
 
   async provision(input: z.input<typeof adminCredentials>) {
     const { email, name, password } = adminCredentials.parse(input);

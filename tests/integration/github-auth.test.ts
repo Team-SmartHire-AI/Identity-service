@@ -235,7 +235,7 @@ test('authenticates new GitHub user, sets refreshToken cookie, prevents replay, 
     const callbackRes = await request.get(
       `${baseUrl}/api/v1/auth/github/callback?state=${state}&code=valid-code`,
       {
-        headers: { cookie: flowCookie },
+        headers: { cookie: flowCookie, 'sec-fetch-site': 'cross-site' },
         maxRedirects: 0,
       },
     );
@@ -314,7 +314,7 @@ test('rejects existing local user with matching email without auto-linking', asy
     const callbackRes = await request.get(
       `${baseUrl}/api/v1/auth/github/callback?state=${state}&code=valid-code`,
       {
-        headers: { cookie: flowCookie },
+        headers: { cookie: flowCookie, 'sec-fetch-site': 'cross-site' },
         maxRedirects: 0,
       },
     );
