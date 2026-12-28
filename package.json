@@ -25,6 +25,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
+    "admin:provision": "tsx src/cli/provision-admin.ts",
+    "admin:rotate-password": "tsx src/cli/rotate-admin-password.ts",
     "test:suites": "vitest run && playwright test"
   },
   "keywords": [

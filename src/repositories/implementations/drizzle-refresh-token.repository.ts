@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lte } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import { refreshTokens, users } from '../../db/schema/index.js';
 import type {
@@ -153,7 +153,7 @@ export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
 
       if (
         !lockedUser ||
-        lockedUser.status === 'SUSPENDED' ||
+        lockedUser.status !== 'ACTIVE' ||
         lockedUser.tokenVersion !== input.expectedTokenVersion
       ) {
         return null;
@@ -195,6 +195,26 @@ export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
       }
 
       return created;
+    });
+  }
+
+  public async revokeFamily(userId: string, tokenHash: string, now: Date): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      // Serialize with rotation so a successor cannot escape the revocation.
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+      await tx.execute(sql`
+        WITH RECURSIVE family AS (
+          SELECT token_hash, replaced_by_token_hash FROM refresh_tokens
+          WHERE user_id = ${userId} AND token_hash = ${tokenHash}
+          UNION
+          SELECT t.token_hash, t.replaced_by_token_hash FROM refresh_tokens t
+          JOIN family f ON t.token_hash = f.replaced_by_token_hash
+          WHERE t.user_id = ${userId}
+        )
+        UPDATE refresh_tokens SET revoked_at = ${now.toISOString()}, updated_at = now()
+        WHERE user_id = ${userId} AND revoked_at IS NULL
+          AND token_hash IN (SELECT token_hash FROM family)
+      `);
     });
   }
 

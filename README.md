@@ -1,5 +1,70 @@
 # Identity-service
 
+## SCRUM-19 · Administrator accounts
+
+Provisioning is an operator command. Restrict execution and database write credentials
+to authorized operators. There is no public admin registration or role update endpoint.
+Use the existing database migrations, including the ADMIN role and token version.
+
+1. Set DATABASE_URL for the intended Identity database. Supply ADMIN_NAME, ADMIN_EMAIL
+   and ADMIN_PASSWORD to the command through the local ignored .env or an operator
+   secret store. Use a unique 15–20 character password with a digit and a special
+   character. Quote values containing # in .env.
+2. Run `npm run db:migrate` on a new database. Run `npm run admin:provision` from
+   Identity-service, or `node dist/cli/provision-admin.js` after building.
+3. The command creates an ACTIVE ADMIN with a Scrypt hash. Repeating it for an active
+   administrator leaves the existing password unchanged. It refuses to promote or
+   reactivate existing users. Public OTP and password recovery exclude administrators.
+   Keep provisioning secrets out of the production API environment after setup.
+4. To rotate an active admin password, verify DATABASE_URL and ADMIN_EMAIL, set ADMIN_PASSWORD
+   and run `npm run admin:rotate-password`. Each execution updates the password hash,
+   increments the token version and revokes existing sessions in one transaction.
+5. Start the API with its regular database, RabbitMQ and signing settings.
+   The provisioning command itself does not require RabbitMQ.
+
+### Frontend contract
+
+| Method | Path                 | Usage                                                                                                            |
+| ------ | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| POST   | /api/v1/admin/login  | Send email and password as JSON with credentials enabled. Read data.user and data.accessToken.                   |
+| GET    | /api/v1/admin/me     | Send Authorization: Bearer followed by the access token. Only a 200 response authorizes rendering the workspace. |
+| POST   | /api/v1/auth/refresh | Send the HttpOnly refresh cookie. Replace the access token with data.accessToken and recheck workspace access.   |
+| POST   | /api/v1/auth/logout  | Send the cookie and an empty JSON object to revoke the current session. Clear frontend auth state.               |
+
+Use a single refresh request when restoring a session. Rotation invalidates the previous
+admin access token. The protected router checks the current user, role, active status,
+token version and session on every request. Missing or expired credentials return 401.
+Role and status checks return 403. Already invalidated sessions return 401.
+Enforce the same guard on any future admin API and gate frontend routes before rendering.
+
+### Admin security boundaries
+
+- Only the CLI constructs the provisioning service. Access to an operator shell and
+  database write credentials is the authorization boundary. Restrict both and keep
+  an audit trail of provisioning jobs.
+- Admin login and public login use separate credential policies. The container shares
+  one session service. A refresh token issued during public login cannot become an
+  admin session after a role change. Sign in again after changing privileges.
+- Browser requests to authentication routes must have an explicit trusted origin in
+  CORS_ORIGIN. Originless clients can still authenticate. Cross-site requests with
+  missing Origin and cross-site Fetch Metadata are rejected. Use HTTPS in production.
+- New password hashes use versioned scrypt (N=32768, r=8, p=3). The verifier still
+  accepts legacy salt:hash records. For a rolling deployment, first backport the
+  dual-format verifier to every instance while retaining the legacy writer. Then
+  deploy the v2 writer. Once v2 records exist, roll back only to the dual-reader
+  build. Older readers cannot authenticate accounts with v2 hashes.
+- Apply `npm run db:migrate` before deployment. Migration 0010 installs a trigger
+  that increments token_version and revokes refresh sessions atomically on any
+  role change or transition out of ACTIVE. Schema push alone omits the trigger.
+- Replaying a rotated refresh token revokes the chain from that login. Other
+  logins survive. Explicit logout everywhere still revokes all sessions.
+- Admin login allows 10 failures per normalized email and 30 per client IP per
+  15 minutes. Excess requests receive 429 and Retry-After. Counters are local to
+  each process and reset on restart. Use shared gateway limits across replicas.
+- Enforce login throttling at the API gateway and restrict direct service access.
+  Require an additional factor for privileged access before production rollout.
+  This service currently verifies only a password during admin login.
+
 ## Google sign-in
 
 Configure [Google Auth Platform](https://console.cloud.google.com/auth/overview) for your project. Complete Branding, set the [Audience](https://console.cloud.google.com/auth/audience) and add test users as appropriate. Under [Clients](https://console.cloud.google.com/auth/clients) create a Web application. Register exactly this authorized redirect URI for local development.

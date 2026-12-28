@@ -12,6 +12,7 @@ import type {
   RecruiterRegisterRequestDto,
   VerifyOtpRequestDto,
 } from '../dtos/auth.dto.js';
+import type { IAdminLoginService } from '../services/admin-login.service.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
 import type { IAuthController } from './interfaces/auth.controller.interface.js';
 import { sendSuccess } from '../utils/api-response.js';
@@ -31,7 +32,10 @@ function extractBearerToken(authorizationHeader: string | undefined): string | n
 }
 
 export class AuthController implements IAuthController {
-  constructor(private readonly authService: IAuthService) {}
+  constructor(
+    private readonly authService: IAuthService,
+    private readonly adminLogin: IAdminLoginService,
+  ) {}
 
   public readonly register = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.register(req.body as RegisterRequestDto);
@@ -53,6 +57,12 @@ export class AuthController implements IAuthController {
   public readonly resendOtp = async (req: Request, res: Response): Promise<void> => {
     await this.authService.resendOtp(req.body as ResendOtpRequestDto);
     sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.OTP_RESEND_SUCCESS, null);
+  };
+
+  public readonly loginAdmin = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.adminLogin.login(req.body as LoginRequestDto);
+    setRefreshTokenCookie(res, result.refreshToken, result.refreshTokenMaxAgeMs);
+    sendSuccess(res, HTTP_STATUS.OK, RESPONSE_MESSAGES.LOGIN_SUCCESS, result.response);
   };
 
   public readonly login = async (req: Request, res: Response): Promise<void> => {

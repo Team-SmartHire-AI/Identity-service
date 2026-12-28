@@ -1,3 +1,4 @@
+import { checkAuthOrigin } from './middlewares/auth-origin.middleware.js';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
@@ -24,6 +25,12 @@ export function createApp(container: AppContainer = createContainer()): Express 
   );
 
   app.use(requestLoggerMiddleware);
+  app.use(
+    [API_ROUTES.AUTH_PREFIX, API_ROUTES.ADMIN_PREFIX].map(
+      (prefix) => API_ROUTES.API_V1_PREFIX + prefix,
+    ),
+    checkAuthOrigin(env.corsOrigins),
+  );
   app.use(express.json({ limit: APP_LIMITS.JSON_BODY_LIMIT }));
   app.use(express.urlencoded({ extended: true, limit: APP_LIMITS.URLENCODED_BODY_LIMIT }));
   app.get(API_ROUTES.FAVICON, (_req, res) => {
@@ -35,6 +42,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
     API_ROUTES.API_V1_PREFIX,
     createApiRouter(
       container.authController,
+      container.adminGuard,
       container.googleController,
       container.githubController,
     ),

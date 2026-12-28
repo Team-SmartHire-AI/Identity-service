@@ -96,17 +96,27 @@ function verifyHs256Jwt(
 export class HmacTokenService implements ITokenService {
   constructor(private readonly config: TokenServiceConfig) {}
 
-  public signAccessToken(userId: string, email: string, tokenVersion = 1): string {
+  public signAccessToken(
+    userId: string,
+    email: string,
+    tokenVersion = 1,
+    sessionId?: string,
+  ): string {
     return signHs256Jwt(
-      { sub: userId, email, type: 'access', tokenVersion, jti: randomUUID() },
+      { sub: userId, email, type: 'access', tokenVersion, sessionId, jti: randomUUID() },
       this.config.accessSecret,
       this.config.accessTtlSeconds,
     );
   }
 
-  public signRefreshToken(userId: string, email: string, tokenVersion = 1): string {
+  public signRefreshToken(
+    userId: string,
+    email: string,
+    tokenVersion = 1,
+    scope?: 'admin',
+  ): string {
     return signHs256Jwt(
-      { sub: userId, email, type: 'refresh', tokenVersion, jti: randomUUID() },
+      { sub: userId, email, type: 'refresh', tokenVersion, scope, jti: randomUUID() },
       this.config.refreshSecret,
       this.config.refreshTtlSeconds,
     );

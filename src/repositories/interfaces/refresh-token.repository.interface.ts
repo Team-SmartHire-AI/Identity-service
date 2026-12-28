@@ -32,6 +32,7 @@ export interface IRefreshTokenRepository extends IBaseRepository<RefreshTokenRec
     replacedByTokenHash?: string | null,
   ): Promise<boolean>;
   rotateToken(input: RotateRefreshTokenInput): Promise<RefreshTokenRecord | null>;
+  revokeFamily(userId: string, tokenHash: string, now: Date): Promise<void>;
   revokeAllForUser(userId: string, revokedAt: Date): Promise<number>;
   deleteExpired(referenceDate: Date): Promise<number>;
 }

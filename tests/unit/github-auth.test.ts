@@ -89,7 +89,7 @@ const fakeHasher: IPasswordHasher = {
   verify: vi.fn(async () => true),
 };
 
-const fakeSessions: ILoginSessionService = {
+const fakeSessions: Pick<ILoginSessionService, 'create'> = {
   create: vi.fn(async (user: User) => ({
     response: {
       accessToken: `access-${user.id}`,

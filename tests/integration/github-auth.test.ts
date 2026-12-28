@@ -235,7 +235,7 @@ test('authenticates new GitHub user, sets refreshToken cookie, prevents replay, 
     const callbackRes = await request.get(
       `${baseUrl}/api/v1/auth/github/callback?state=${state}&code=valid-code`,
       {
-        headers: { cookie: flowCookie },
+        headers: { 'sec-fetch-site': 'cross-site', cookie: flowCookie },
         maxRedirects: 0,
       },
     );
