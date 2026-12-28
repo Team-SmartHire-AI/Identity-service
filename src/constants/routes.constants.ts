@@ -9,6 +9,7 @@ export const API_ROUTES = {
   AUTH_RESEND_OTP: '/resend-otp',
   ADMIN_PREFIX: '/admin',
   ADMIN_ME: '/me',
+  ADMIN_PROFILE: '/profile',
   AUTH_GOOGLE: '/google',
   AUTH_GOOGLE_CALLBACK: '/google/callback',
   AUTH_GITHUB: '/github',

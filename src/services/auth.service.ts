@@ -115,7 +115,7 @@ export class AuthService implements IAuthService {
     const normalizedEmail = input.email.trim().toLowerCase();
     const user = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (!user || user.role === 'ADMIN') {
+    if (!user || (purpose === 'EMAIL_VERIFICATION' && user.role === 'ADMIN')) {
       throw AppError.badRequest(RESPONSE_MESSAGES.OTP_INVALID_OR_EXPIRED);
     }
 
@@ -197,9 +197,9 @@ export class AuthService implements IAuthService {
 
       if (
         !user ||
-        user.role === 'ADMIN' ||
         user.status === 'SUSPENDED' ||
-        (purpose === 'EMAIL_VERIFICATION' && user.status !== 'UNVERIFIED')
+        (purpose === 'EMAIL_VERIFICATION' &&
+          (user.role === 'ADMIN' || user.status !== 'UNVERIFIED'))
       ) {
         // Match OTP hashing work and return identically to prevent account enumeration
         hashOtp('000000', env.otpHmacSecret);
@@ -217,7 +217,7 @@ export class AuthService implements IAuthService {
       const normalizedEmail = input.email.trim().toLowerCase();
       const user = await this.userRepository.findByEmail(normalizedEmail);
 
-      if (!user || user.role === 'ADMIN' || user.status === 'SUSPENDED') {
+      if (!user || user.status === 'SUSPENDED') {
         // Match OTP hashing work and return identically to prevent account enumeration
         hashOtp('000000', env.otpHmacSecret);
         return;
@@ -242,7 +242,7 @@ export class AuthService implements IAuthService {
     }
 
     const user = await this.userRepository.findById(tokenRecord.userId);
-    if (!user || user.role === 'ADMIN' || user.status === 'SUSPENDED') {
+    if (!user || user.status === 'SUSPENDED') {
       throw AppError.badRequest(RESPONSE_MESSAGES.PASSWORD_RESET_TOKEN_INVALID);
     }
 

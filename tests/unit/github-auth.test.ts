@@ -98,6 +98,8 @@ const fakeSessions: ILoginSessionService = {
     refreshToken: `refresh-${user.id}`,
     refreshTokenMaxAgeMs: 60_000,
   })),
+  refreshToken: vi.fn(),
+  logout: vi.fn(),
 };
 
 class InMemoryOAuthStateRepository implements IOAuthStateRepository {
