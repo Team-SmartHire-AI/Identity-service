@@ -1,0 +1,211 @@
+import { once } from 'node:events';
+import { expect, test } from '@playwright/test';
+import { createApp } from '../../src/app.js';
+import { API_ROUTES as routes } from '../../src/constants/index.js';
+import { createContainer } from '../../src/container.js';
+import type { User, UserStatus } from '../../src/models/user.model.js';
+import type { IAdminCompanyRepository } from '../../src/repositories/interfaces/admin/admin-company.repository.interface.js';
+import { provisionAdmin } from '../admin-account.js';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+
+class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
+  constructor(private readonly users: InMemoryUserRepository) {}
+
+  public async findAllRecruiters(): Promise<User[]> {
+    const all = await this.users.findAll();
+    return all
+      .filter((user) => user.role === 'RECRUITER')
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  public async findRecruiterById(companyId: string): Promise<User | null> {
+    const found = await this.users.findById(companyId);
+    return found && found.role === 'RECRUITER' ? found : null;
+  }
+
+  public async updateRecruiterStatus(
+    companyId: string,
+    status: UserStatus,
+  ): Promise<User | null> {
+    const found = await this.users.findById(companyId);
+    if (!found || found.role !== 'RECRUITER') {
+      return null;
+    }
+    return this.users.update(companyId, { status, updatedAt: new Date() });
+  }
+
+  public async deleteRecruiterById(companyId: string): Promise<boolean> {
+    const found = await this.users.findById(companyId);
+    if (!found || found.role !== 'RECRUITER') {
+      return false;
+    }
+    return this.users.delete(companyId);
+  }
+}
+
+test('admin companies API enforces admin access and supports list, detail, block/unblock, and delete', async ({
+  request,
+}) => {
+  const users = new InMemoryUserRepository();
+  const container = createContainer({
+    userRepository: users,
+    refreshTokenRepository: new InMemoryRefreshTokenRepository(users),
+    otpRepository: new InMemoryOtpRepository(users),
+    adminCompanyRepository: new InMemoryAdminCompanyRepository(users),
+  });
+
+  const admin = await provisionAdmin(container);
+  const hash = await container.passwordHasher.hash('Password@123');
+
+  const orbit = await users.createUser({
+    name: 'Orbit Systems',
+    email: 'hr@orbit.com',
+    password: hash,
+    role: 'RECRUITER',
+    status: 'UNVERIFIED',
+  });
+  await users.createUser({
+    name: 'Nexa Labs',
+    email: 'talent@nexalabs.com',
+    password: hash,
+    role: 'RECRUITER',
+    status: 'ACTIVE',
+  });
+  await users.createUser({
+    name: 'Suspended Org',
+    email: 'ops@suspended.io',
+    password: hash,
+    role: 'RECRUITER',
+    status: 'SUSPENDED',
+  });
+  await users.createUser({
+    name: 'Jane Candidate',
+    email: 'jane@example.com',
+    password: hash,
+    role: 'CANDIDATE',
+    status: 'ACTIVE',
+  });
+
+  const server = createApp(container).listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw Error('Missing server address');
+    const api = 'http://127.0.0.1:' + address.port + routes.API_V1_PREFIX;
+    const companiesUrl = api + routes.ADMIN_PREFIX + routes.ADMIN_COMPANIES;
+
+    // Unauthenticated rejected
+    expect((await request.get(companiesUrl)).status()).toBe(401);
+
+    // Candidate rejected with 403
+    const candLogin = await request.post(api + routes.AUTH_PREFIX + routes.AUTH_LOGIN, {
+      data: { email: 'jane@example.com', password: 'Password@123' },
+    });
+    const candToken = (await candLogin.json()).data.accessToken as string;
+    expect(
+      (
+        await request.get(companiesUrl, {
+          headers: { Authorization: `Bearer ${candToken}` },
+        })
+      ).status(),
+    ).toBe(403);
+
+    // Active admin succeeds
+    const adminLogin = await request.post(api + routes.ADMIN_PREFIX + routes.AUTH_LOGIN, {
+      data: { email: admin.email, password: admin.password },
+    });
+    const adminToken = (await adminLogin.json()).data.accessToken as string;
+    const authHeaders = { Authorization: `Bearer ${adminToken}` };
+
+    const allRes = await request.get(companiesUrl, { headers: authHeaders });
+    expect(allRes.status()).toBe(200);
+    const allBody = (await allRes.json()) as {
+      success: boolean;
+      data: {
+        companies: Array<Record<string, unknown>>;
+        stats: { total: number; verified: number; pending: number; rejected: number; flagged: number };
+      };
+    };
+
+    expect(allBody.success).toBe(true);
+    expect(allBody.data.stats).toEqual({
+      total: 3,
+      verified: 1,
+      pending: 1,
+      rejected: 1,
+      flagged: 0,
+    });
+    expect(allBody.data.companies).toHaveLength(3);
+    expect(allBody.data.companies.some((c) => c['name'] === 'Jane Candidate')).toBe(false);
+    for (const company of allBody.data.companies) {
+      expect(company).not.toHaveProperty('password');
+    }
+
+    const filteredRes = await request.get(`${companiesUrl}?tab=verified&search=nexa`, {
+      headers: authHeaders,
+    });
+    expect(filteredRes.status()).toBe(200);
+    const filteredBody = (await filteredRes.json()) as {
+      data: {
+        companies: Array<{ name: string; domain: string; status: string }>;
+        stats: { total: number };
+      };
+    };
+    expect(filteredBody.data.companies).toEqual([
+      expect.objectContaining({
+        name: 'Nexa Labs',
+        domain: 'nexalabs.com',
+        status: 'verified',
+      }),
+    ]);
+    expect(filteredBody.data.stats.total).toBe(3);
+
+    // Detail, block/unblock, and delete
+    const detailRes = await request.get(`${companiesUrl}/${orbit.id}`, { headers: authHeaders });
+    expect(detailRes.status()).toBe(200);
+    const detailBody = (await detailRes.json()) as {
+      data: { company: { id: string; name: string; status: string } };
+    };
+    expect(detailBody.data.company).toMatchObject({
+      id: orbit.id,
+      name: 'Orbit Systems',
+      status: 'pending',
+    });
+
+    const blockRes = await request.patch(`${companiesUrl}/${orbit.id}/status`, {
+      headers: authHeaders,
+      data: { blocked: true },
+    });
+    expect(blockRes.status()).toBe(200);
+    expect((await blockRes.json()).data.company).toMatchObject({
+      id: orbit.id,
+      accountStatus: 'SUSPENDED',
+      status: 'rejected',
+    });
+
+    const unblockRes = await request.patch(`${companiesUrl}/${orbit.id}/status`, {
+      headers: authHeaders,
+      data: { blocked: false },
+    });
+    expect(unblockRes.status()).toBe(200);
+    expect((await unblockRes.json()).data.company).toMatchObject({
+      id: orbit.id,
+      accountStatus: 'ACTIVE',
+      status: 'verified',
+    });
+
+    const deleteRes = await request.delete(`${companiesUrl}/${orbit.id}`, {
+      headers: authHeaders,
+    });
+    expect(deleteRes.status()).toBe(200);
+
+    const missingRes = await request.get(`${companiesUrl}/${orbit.id}`, { headers: authHeaders });
+    expect(missingRes.status()).toBe(404);
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => (err ? reject(err) : resolve()));
+    });
+  }
+});

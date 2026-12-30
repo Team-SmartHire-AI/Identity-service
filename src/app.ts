@@ -46,6 +46,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.googleController,
       container.githubController,
       container.adminProfileController,
+      container.adminCompanyController,
     ),
   );
 

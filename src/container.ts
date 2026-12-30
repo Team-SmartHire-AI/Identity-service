@@ -5,11 +5,17 @@ import {
 } from './services/admin-authorization.service.js';
 import { GoogleAuthController } from './controllers/google-auth.controller.js';
 import { GithubAuthController } from './controllers/github-auth.controller.js';
+import { AdminCompanyController } from './controllers/admin/admin-company.controller.js';
 import { AdminProfileController } from './controllers/admin/admin-profile.controller.js';
+import type { IAdminCompanyController } from './controllers/interfaces/admin/admin-company.controller.interface.js';
 import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface.js';
+import { DrizzleAdminCompanyRepository } from './repositories/implementations/admin/drizzle-admin-company.repository.js';
 import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository.js';
+import type { IAdminCompanyRepository } from './repositories/interfaces/admin/admin-company.repository.interface.js';
 import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface.js';
+import { AdminCompanyService } from './services/admin/admin-company.service.js';
 import { AdminProfileService } from './services/admin/admin-profile.service.js';
+import type { IAdminCompanyService } from './services/interfaces/admin/admin-company.service.interface.js';
 import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface.js';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
@@ -66,6 +72,9 @@ export interface AppContainer {
   adminLogin: IAdminLoginService;
   adminAuthorization: IAdminAuthorizationService;
   adminGuard: RequestHandler;
+  adminCompanyRepository: IAdminCompanyRepository;
+  adminCompanyService: IAdminCompanyService;
+  adminCompanyController: IAdminCompanyController;
   adminProfileRepository: IAdminProfileRepository;
   adminProfileService: IAdminProfileService;
   adminProfileController: IAdminProfileController;
@@ -171,6 +180,12 @@ export function createContainer(
       authEventPublisher,
     );
   const authController = overrides.authController ?? new AuthController(authService, adminLogin);
+  const adminCompanyRepository =
+    overrides.adminCompanyRepository ?? new DrizzleAdminCompanyRepository(db);
+  const adminCompanyService =
+    overrides.adminCompanyService ?? new AdminCompanyService(adminCompanyRepository);
+  const adminCompanyController =
+    overrides.adminCompanyController ?? new AdminCompanyController(adminCompanyService);
   const adminProfileRepository =
     overrides.adminProfileRepository ?? new DrizzleAdminProfileRepository(db);
   const adminProfileService =
@@ -183,6 +198,9 @@ export function createContainer(
     adminLogin,
     adminAuthorization,
     adminGuard: overrides.adminGuard ?? requireAdmin(adminAuthorization),
+    adminCompanyRepository,
+    adminCompanyService,
+    adminCompanyController,
     adminProfileRepository,
     adminProfileService,
     adminProfileController,

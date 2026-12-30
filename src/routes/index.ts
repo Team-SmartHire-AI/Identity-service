@@ -1,8 +1,10 @@
 import { createAdminRouter } from './admin.routes.js';
+import { createAdminCompanyRouter } from './admin/admin-company.routes.js';
 import { createAdminProfileRouter } from './admin/admin-profile.routes.js';
 import { Router, type RequestHandler } from 'express';
 import type { AppContainer } from '../container.js';
 import { API_ROUTES } from '../constants/index.js';
+import type { IAdminCompanyController } from '../controllers/interfaces/admin/admin-company.controller.interface.js';
 import type { IAdminProfileController } from '../controllers/interfaces/admin/admin-profile.controller.interface.js';
 import type { IAuthController } from '../controllers/interfaces/auth.controller.interface.js';
 import { createAuthRouter } from './auth.routes.js';
@@ -15,6 +17,7 @@ export function createApiRouter(
   google?: AppContainer['googleController'],
   github?: AppContainer['githubController'],
   adminProfileController?: IAdminProfileController,
+  adminCompanyController?: IAdminCompanyController,
 ): Router {
   const router = Router();
 
@@ -24,6 +27,12 @@ export function createApiRouter(
     router.use(
       API_ROUTES.ADMIN_PREFIX,
       createAdminProfileRouter(adminProfileController, adminGuard),
+    );
+  }
+  if (adminCompanyController) {
+    router.use(
+      API_ROUTES.ADMIN_PREFIX,
+      createAdminCompanyRouter(adminCompanyController, adminGuard),
     );
   }
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));
