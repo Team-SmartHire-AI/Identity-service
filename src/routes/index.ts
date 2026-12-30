@@ -8,6 +8,8 @@ import type { IAuthController } from '../controllers/interfaces/auth.controller.
 import { createAuthRouter } from './auth.routes.js';
 import { createGithubRouter } from './github.routes.js';
 import { createGoogleRouter } from './google.routes.js';
+import type { IResumeController } from '../controllers/interfaces/resume.controller.interface.js';
+import { createResumeRouter } from './resume.routes.js';
 
 export function createApiRouter(
   authController: IAuthController,
@@ -15,6 +17,8 @@ export function createApiRouter(
   google?: AppContainer['googleController'],
   github?: AppContainer['githubController'],
   adminProfileController?: IAdminProfileController,
+  resumeController?: IResumeController,
+  candidateGuard?: RequestHandler,
 ): Router {
   const router = Router();
 
@@ -28,6 +32,10 @@ export function createApiRouter(
   }
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));
   router.use(API_ROUTES.AUTH_PREFIX, createGithubRouter(github));
+
+  if (resumeController && candidateGuard) {
+    router.use(API_ROUTES.RESUMES_PREFIX, createResumeRouter(resumeController, candidateGuard));
+  }
 
   return router;
 }

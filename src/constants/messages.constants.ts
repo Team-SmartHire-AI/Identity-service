@@ -38,6 +38,21 @@ export const RESPONSE_MESSAGES = {
   INTERNAL_SERVER_ERROR: 'Internal server error',
   GOOGLE_AUTH_UNAVAILABLE: 'Google sign-in is unavailable',
   GITHUB_AUTH_UNAVAILABLE: 'GitHub sign-in is unavailable',
+  CANDIDATE_REQUIRED: 'Active candidate access required',
+  RESUME_RULES_RETRIEVED: 'Resume upload rules retrieved successfully',
+  RESUMES_RETRIEVED: 'Resumes retrieved successfully',
+  RESUME_UPLOADED: 'Resume uploaded successfully',
+  RESUME_REPLACED: 'Resume replaced successfully',
+  RESUME_ACTIVATED: 'Active resume updated successfully',
+  RESUME_DELETED: 'Resume deleted successfully',
+  RESUME_NOT_FOUND: 'Resume not found',
+  RESUME_FILE_REQUIRED: 'Please select a resume file to upload',
+  RESUME_FILE_EMPTY: 'The uploaded file is empty',
+  RESUME_FILE_TOO_LARGE: 'Resume file must not exceed 5 MB',
+  RESUME_SINGLE_FILE_ONLY: 'Only one resume file can be uploaded per request',
+  RESUME_UNSUPPORTED_FORMAT: 'Only valid PDF and DOCX files are supported',
+  RESUME_LIMIT_EXCEEDED: 'Maximum of 5 resumes allowed. Please delete or replace an existing one',
+  RESUME_DOWNLOAD_BLOCKED: 'This resume is blocked for security reasons',
   routeNotFound: (method: string, path: string): string => `Route ${method} ${path} not found`,
 } as const;
 
@@ -58,6 +73,7 @@ export const VALIDATION_MESSAGES = {
   PASSWORD_SPECIAL_REQUIRED: 'Password must contain at least one special character',
   ADMIN_NAME_REQUIRED: 'Admin name is required',
   ADMIN_NAME_MIN: 'Admin name must be at least 2 characters',
+  RESUME_ID_INVALID: 'Invalid resume ID',
 } as const;
 
 export const LOG_MESSAGES = {
@@ -90,4 +106,6 @@ export const LOG_MESSAGES = {
   OTP_EVENT_PUBLISH_FAILED: 'Failed to publish OTP email notification event to RabbitMQ',
   PASSWORD_RESET_EVENT_PUBLISH_FAILED:
     'Failed to publish password reset email notification event to RabbitMQ',
+  RESUME_EVENT_PUBLISH_FAILED: 'Failed to publish resume domain event to RabbitMQ',
+  RESUME_FILE_CLEANUP_FAILED: 'Failed to remove unused resume file from storage',
 } as const;

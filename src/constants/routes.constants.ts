@@ -19,4 +19,9 @@ export const API_ROUTES = {
   AUTH_RESET_PASSWORD: '/reset-password',
   AUTH_REFRESH: '/refresh',
   AUTH_LOGOUT: '/logout',
+  RESUMES_PREFIX: '/resumes',
+  RESUME_RULES: '/rules',
+  RESUME_BY_ID: '/:resumeId',
+  RESUME_ACTIVATE: '/:resumeId/activate',
+  RESUME_DOWNLOAD: '/:resumeId/download',
 } as const;
