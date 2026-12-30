@@ -2,7 +2,6 @@ import { RESPONSE_MESSAGES } from '../../constants/index.js';
 import type {
   AdminCompaniesListResponseDto,
   AdminCompanyDto,
-  AdminCompanyStatsDto,
   AdminCompanyStatus,
   ListAdminCompaniesQueryDto,
   OrganizationStatus,
@@ -15,6 +14,9 @@ import type {
   RecruiterWithOrganization,
 } from '../../repositories/interfaces/admin/admin-company.repository.interface.js';
 import type { IAdminCompanyService } from '../interfaces/admin/admin-company.service.interface.js';
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
 
 function mapAccountStatusToCompanyStatus(accountStatus: UserStatus): AdminCompanyStatus {
   switch (accountStatus) {
@@ -76,67 +78,28 @@ function toAdminCompanyDto({ user, organization }: RecruiterWithOrganization): A
   };
 }
 
-function computeStats(companies: readonly AdminCompanyDto[]): AdminCompanyStatsDto {
-  const stats: AdminCompanyStatsDto = {
-    total: companies.length,
-    verified: 0,
-    pending: 0,
-    rejected: 0,
-    flagged: 0,
-  };
-
-  for (const company of companies) {
-    if (company.status === 'verified') {
-      stats.verified += 1;
-    } else if (company.status === 'rejected') {
-      stats.rejected += 1;
-    } else if (company.status === 'flagged') {
-      stats.flagged += 1;
-      stats.pending += 1;
-    } else {
-      stats.pending += 1;
-    }
-  }
-
-  return stats;
-}
-
 export class AdminCompanyService implements IAdminCompanyService {
   constructor(private readonly adminCompanyRepository: IAdminCompanyRepository) {}
 
   public async listCompanies(
     query: ListAdminCompaniesQueryDto = {},
   ): Promise<AdminCompaniesListResponseDto> {
-    const recruiters = await this.adminCompanyRepository.findAllRecruiters();
-    const mapped = recruiters.map(toAdminCompanyDto);
-    const stats = computeStats(mapped);
-
-    const tab = query.tab ?? 'all';
-    const search = query.search?.trim().toLowerCase() ?? '';
-
-    const filtered = mapped.filter((company) => {
-      if (tab === 'pending' && company.status !== 'pending' && company.status !== 'flagged') {
-        return false;
-      }
-      if (tab === 'verified' && company.status !== 'verified') {
-        return false;
-      }
-      if (tab === 'rejected' && company.status !== 'rejected') {
-        return false;
-      }
-      if (search) {
-        return (
-          company.name.toLowerCase().includes(search) ||
-          company.email.toLowerCase().includes(search) ||
-          company.domain.toLowerCase().includes(search)
-        );
-      }
-      return true;
+    const result = await this.adminCompanyRepository.findRecruitersPage({
+      tab: query.tab ?? 'all',
+      search: query.search?.trim() || undefined,
+      page: query.page ?? DEFAULT_PAGE,
+      limit: query.limit ?? DEFAULT_LIMIT,
     });
 
     return {
-      companies: filtered,
-      stats,
+      companies: result.rows.map(toAdminCompanyDto),
+      stats: result.stats,
+      pagination: {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+        totalPages: result.totalPages,
+      },
     };
   }
 

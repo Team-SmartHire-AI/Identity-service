@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { OrganizationDbRecord } from '../../src/db/schema/organizations.schema.js';
+import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.js';
 import { AppError } from '../../src/errors/app.error.js';
 import type { User, UserStatus } from '../../src/models/user.model.js';
 import type {
+  FindRecruitersPageQuery,
   IAdminCompanyRepository,
   RecruiterWithOrganization,
 } from '../../src/repositories/interfaces/admin/admin-company.repository.interface.js';
@@ -43,12 +45,63 @@ function makeOrganization(
   };
 }
 
+function effectiveTab(row: RecruiterWithOrganization): Exclude<AdminCompanyTab, 'all'> {
+  if (row.organization) {
+    if (row.organization.status === 'VERIFIED') return 'verified';
+    if (row.organization.status === 'REJECTED' || row.organization.status === 'SUSPENDED') {
+      return 'rejected';
+    }
+    return 'pending';
+  }
+  if (row.user.status === 'ACTIVE') return 'verified';
+  if (row.user.status === 'SUSPENDED') return 'rejected';
+  return 'pending';
+}
+
 function createFakeRepo(
   initial: RecruiterWithOrganization[],
 ): IAdminCompanyRepository {
   let rows = [...initial];
   return {
-    findAllRecruiters: async () => rows.filter((r) => r.user.role === 'RECRUITER'),
+    findRecruitersPage: async (query: FindRecruitersPageQuery) => {
+      const recruiters = rows.filter((r) => r.user.role === 'RECRUITER');
+      const stats = {
+        total: recruiters.length,
+        verified: recruiters.filter((r) => effectiveTab(r) === 'verified').length,
+        pending: recruiters.filter((r) => effectiveTab(r) === 'pending').length,
+        rejected: recruiters.filter((r) => effectiveTab(r) === 'rejected').length,
+        flagged: 0,
+      };
+      const search = query.search?.trim().toLowerCase() ?? '';
+      const filtered = recruiters.filter((row) => {
+        if (query.tab !== 'all' && effectiveTab(row) !== query.tab) return false;
+        if (search) {
+          const orgName = row.organization?.name.toLowerCase() ?? '';
+          const orgEmail = row.organization?.contactEmail.toLowerCase() ?? '';
+          const orgDomain = row.organization?.domain?.toLowerCase() ?? '';
+          return (
+            orgName.includes(search) ||
+            row.user.name.toLowerCase().includes(search) ||
+            orgEmail.includes(search) ||
+            row.user.email.toLowerCase().includes(search) ||
+            orgDomain.includes(search)
+          );
+        }
+        return true;
+      });
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / query.limit));
+      const page = Math.min(Math.max(1, query.page), totalPages);
+      const start = (page - 1) * query.limit;
+      return {
+        rows: filtered.slice(start, start + query.limit),
+        total,
+        page,
+        limit: query.limit,
+        totalPages,
+        stats,
+      };
+    },
     findRecruiterById: async (id) =>
       rows.find((r) => r.user.id === id && r.user.role === 'RECRUITER') ?? null,
     updateRecruiterStatus: async (id, status: UserStatus) => {
@@ -81,7 +134,7 @@ function createFakeRepo(
 }
 
 describe('AdminCompanyService', () => {
-  it('maps organization DB records and falls back gracefully for recruiters without an organization row', async () => {
+  it('supports server-side pagination, filtering, search, and organization fallback', async () => {
     const recruiters: RecruiterWithOrganization[] = [
       {
         user: makeRecruiter({
@@ -118,7 +171,7 @@ describe('AdminCompanyService', () => {
 
     const service = new AdminCompanyService(createFakeRepo(recruiters));
 
-    const allResult = await service.listCompanies();
+    const allResult = await service.listCompanies({ page: 1, limit: 2 });
     expect(allResult.stats).toEqual({
       total: 3,
       verified: 1,
@@ -126,7 +179,13 @@ describe('AdminCompanyService', () => {
       rejected: 1,
       flagged: 0,
     });
-    expect(allResult.companies).toHaveLength(3);
+    expect(allResult.pagination).toEqual({
+      page: 1,
+      limit: 2,
+      total: 3,
+      totalPages: 2,
+    });
+    expect(allResult.companies).toHaveLength(2);
     expect(allResult.companies[0]).toMatchObject({
       id: 'rec-1',
       organizationId: 'org-1',
@@ -153,20 +212,17 @@ describe('AdminCompanyService', () => {
       organizationStatus: null,
       status: 'verified',
     });
-    expect(allResult.companies[0]).not.toHaveProperty('password');
+
+    const page2 = await service.listCompanies({ page: 2, limit: 2 });
+    expect(page2.companies.map((c) => c.id)).toEqual(['rec-3']);
 
     const pendingFiltered = await service.listCompanies({
       tab: 'pending',
       search: 'orbit.com',
     });
     expect(pendingFiltered.companies.map((c) => c.id)).toEqual(['rec-1']);
+    expect(pendingFiltered.pagination.total).toBe(1);
     expect(pendingFiltered.stats.total).toBe(3);
-
-    const verifiedFiltered = await service.listCompanies({ tab: 'verified' });
-    expect(verifiedFiltered.companies.map((c) => c.id)).toEqual(['rec-2']);
-
-    const rejectedFiltered = await service.listCompanies({ tab: 'rejected' });
-    expect(rejectedFiltered.companies.map((c) => c.id)).toEqual(['rec-3']);
   });
 
   it('gets, blocks/unblocks, and deletes a recruiter company and throws 404 when missing', async () => {

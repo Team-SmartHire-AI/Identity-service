@@ -35,9 +35,17 @@ export interface AdminCompanyStatsDto {
   flagged: number;
 }
 
+export interface AdminCompaniesPaginationDto {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface AdminCompaniesListResponseDto {
   companies: AdminCompanyDto[];
   stats: AdminCompanyStatsDto;
+  pagination: AdminCompaniesPaginationDto;
 }
 
 export interface AdminCompanyDetailResponseDto {
@@ -51,4 +59,6 @@ export interface UpdateAdminCompanyStatusDto {
 export interface ListAdminCompaniesQueryDto {
   tab?: AdminCompanyTab;
   search?: string;
+  page?: number;
+  limit?: number;
 }

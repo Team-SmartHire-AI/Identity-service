@@ -1,4 +1,8 @@
 import type { OrganizationDbRecord } from '../../../db/schema/organizations.schema.js';
+import type {
+  AdminCompanyStatsDto,
+  AdminCompanyTab,
+} from '../../../dtos/admin/admin-company.dto.js';
 import type { User, UserStatus } from '../../../models/user.model.js';
 
 export interface RecruiterWithOrganization {
@@ -6,8 +10,24 @@ export interface RecruiterWithOrganization {
   organization: OrganizationDbRecord | null;
 }
 
+export interface FindRecruitersPageQuery {
+  tab: AdminCompanyTab;
+  search?: string;
+  page: number;
+  limit: number;
+}
+
+export interface RecruitersPageResult {
+  rows: RecruiterWithOrganization[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  stats: AdminCompanyStatsDto;
+}
+
 export interface IAdminCompanyRepository {
-  findAllRecruiters(): Promise<RecruiterWithOrganization[]>;
+  findRecruitersPage(query: FindRecruitersPageQuery): Promise<RecruitersPageResult>;
   findRecruiterById(companyId: string): Promise<RecruiterWithOrganization | null>;
   updateRecruiterStatus(
     companyId: string,

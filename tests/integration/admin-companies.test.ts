@@ -3,8 +3,10 @@ import { expect, test } from '@playwright/test';
 import { createApp } from '../../src/app.js';
 import { API_ROUTES as routes } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
+import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.js';
 import type { UserStatus } from '../../src/models/user.model.js';
 import type {
+  FindRecruitersPageQuery,
   IAdminCompanyRepository,
   RecruiterWithOrganization,
 } from '../../src/repositories/interfaces/admin/admin-company.repository.interface.js';
@@ -13,15 +15,56 @@ import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.
 import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
 import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
 
+function mapUserTab(status: UserStatus): Exclude<AdminCompanyTab, 'all'> {
+  if (status === 'ACTIVE') return 'verified';
+  if (status === 'SUSPENDED') return 'rejected';
+  return 'pending';
+}
+
 class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
   constructor(private readonly users: InMemoryUserRepository) {}
 
-  public async findAllRecruiters(): Promise<RecruiterWithOrganization[]> {
-    const all = await this.users.findAll();
-    return all
+  public async findRecruitersPage(query: FindRecruitersPageQuery) {
+    const all = (await this.users.findAll())
       .filter((user) => user.role === 'RECRUITER')
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .map((user) => ({ user, organization: null }));
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+    const stats = {
+      total: all.length,
+      verified: all.filter((u) => mapUserTab(u.status) === 'verified').length,
+      pending: all.filter((u) => mapUserTab(u.status) === 'pending').length,
+      rejected: all.filter((u) => mapUserTab(u.status) === 'rejected').length,
+      flagged: 0,
+    };
+
+    const search = query.search?.trim().toLowerCase() ?? '';
+    const filtered = all.filter((user) => {
+      if (query.tab !== 'all' && mapUserTab(user.status) !== query.tab) return false;
+      if (search) {
+        return (
+          user.name.toLowerCase().includes(search) ||
+          user.email.toLowerCase().includes(search)
+        );
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / query.limit));
+    const page = Math.min(Math.max(1, query.page), totalPages);
+    const start = (page - 1) * query.limit;
+
+    return {
+      rows: filtered.slice(start, start + query.limit).map((user) => ({
+        user,
+        organization: null,
+      })),
+      total,
+      page,
+      limit: query.limit,
+      totalPages,
+      stats,
+    };
   }
 
   public async findRecruiterById(
@@ -155,7 +198,7 @@ test('admin companies API enforces admin access and supports list, detail, block
       expect(company).not.toHaveProperty('password');
     }
 
-    const filteredRes = await request.get(`${companiesUrl}?tab=verified&search=nexa`, {
+    const filteredRes = await request.get(`${companiesUrl}?tab=verified&search=nexa&page=1&limit=20`, {
       headers: authHeaders,
     });
     expect(filteredRes.status()).toBe(200);
@@ -163,6 +206,7 @@ test('admin companies API enforces admin access and supports list, detail, block
       data: {
         companies: Array<{ name: string; domain: string; status: string }>;
         stats: { total: number };
+        pagination: { page: number; limit: number; total: number; totalPages: number };
       };
     };
     expect(filteredBody.data.companies).toEqual([
@@ -173,6 +217,30 @@ test('admin companies API enforces admin access and supports list, detail, block
       }),
     ]);
     expect(filteredBody.data.stats.total).toBe(3);
+    expect(filteredBody.data.pagination).toEqual({
+      page: 1,
+      limit: 20,
+      total: 1,
+      totalPages: 1,
+    });
+
+    const pagedRes = await request.get(`${companiesUrl}?tab=all&page=2&limit=2`, {
+      headers: authHeaders,
+    });
+    expect(pagedRes.status()).toBe(200);
+    const pagedBody = (await pagedRes.json()) as {
+      data: {
+        companies: Array<{ name: string }>;
+        pagination: { page: number; limit: number; total: number; totalPages: number };
+      };
+    };
+    expect(pagedBody.data.companies).toHaveLength(1);
+    expect(pagedBody.data.pagination).toEqual({
+      page: 2,
+      limit: 2,
+      total: 3,
+      totalPages: 2,
+    });
 
     // Detail, block/unblock, and delete
     const detailRes = await request.get(`${companiesUrl}/${orbit.id}`, { headers: authHeaders });
