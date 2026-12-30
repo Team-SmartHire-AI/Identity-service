@@ -5,11 +5,15 @@ import type {
   AdminCompanyStatsDto,
   AdminCompanyStatus,
   ListAdminCompaniesQueryDto,
+  OrganizationStatus,
   UpdateAdminCompanyStatusDto,
 } from '../../dtos/admin/admin-company.dto.js';
 import { AppError } from '../../errors/app.error.js';
-import type { User, UserStatus } from '../../models/user.model.js';
-import type { IAdminCompanyRepository } from '../../repositories/interfaces/admin/admin-company.repository.interface.js';
+import type { UserStatus } from '../../models/user.model.js';
+import type {
+  IAdminCompanyRepository,
+  RecruiterWithOrganization,
+} from '../../repositories/interfaces/admin/admin-company.repository.interface.js';
 import type { IAdminCompanyService } from '../interfaces/admin/admin-company.service.interface.js';
 
 function mapAccountStatusToCompanyStatus(accountStatus: UserStatus): AdminCompanyStatus {
@@ -25,21 +29,50 @@ function mapAccountStatusToCompanyStatus(accountStatus: UserStatus): AdminCompan
   }
 }
 
+function mapOrganizationStatusToCompanyStatus(
+  organizationStatus: OrganizationStatus,
+): AdminCompanyStatus {
+  switch (organizationStatus) {
+    case 'VERIFIED':
+      return 'verified';
+    case 'REJECTED':
+    case 'SUSPENDED':
+      return 'rejected';
+    case 'PENDING':
+    default:
+      return 'pending';
+  }
+}
+
 function extractEmailDomain(email: string): string {
   const parts = email.trim().toLowerCase().split('@');
   return parts[1] ?? '';
 }
 
-function toAdminCompanyDto(user: User): AdminCompanyDto {
+function toAdminCompanyDto({ user, organization }: RecruiterWithOrganization): AdminCompanyDto {
+  const email = organization?.contactEmail ?? user.email;
+  const domain = organization?.domain ?? extractEmailDomain(email);
+
   return {
     id: user.id,
-    name: user.name,
-    email: user.email,
-    domain: extractEmailDomain(user.email),
+    organizationId: organization?.id ?? null,
+    name: organization?.name ?? user.name,
+    email,
+    domain,
+    website: organization?.website ?? null,
+    description: organization?.description ?? null,
+    owner: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    },
     accountStatus: user.status,
-    status: mapAccountStatusToCompanyStatus(user.status),
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
+    organizationStatus: organization?.status ?? null,
+    status: organization
+      ? mapOrganizationStatusToCompanyStatus(organization.status)
+      : mapAccountStatusToCompanyStatus(user.status),
+    createdAt: organization?.createdAt ?? user.createdAt,
+    updatedAt: organization?.updatedAt ?? user.updatedAt,
   };
 }
 

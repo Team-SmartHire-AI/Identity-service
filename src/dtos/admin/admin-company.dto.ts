@@ -1,14 +1,27 @@
+import type { OrganizationDbRecord } from '../../db/schema/organizations.schema.js';
 import type { UserStatus } from '../../models/user.model.js';
 
+export type OrganizationStatus = OrganizationDbRecord['status'];
 export type AdminCompanyStatus = 'pending' | 'flagged' | 'verified' | 'rejected';
 export type AdminCompanyTab = 'all' | 'pending' | 'verified' | 'rejected';
 
-export interface AdminCompanyDto {
+export interface AdminCompanyOwnerDto {
   id: string;
   name: string;
   email: string;
+}
+
+export interface AdminCompanyDto {
+  id: string;
+  organizationId: string | null;
+  name: string;
+  email: string;
   domain: string;
+  website: string | null;
+  description: string | null;
+  owner: AdminCompanyOwnerDto;
   accountStatus: UserStatus;
+  organizationStatus: OrganizationStatus | null;
   status: AdminCompanyStatus;
   createdAt: Date;
   updatedAt: Date;

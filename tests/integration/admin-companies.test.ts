@@ -3,8 +3,11 @@ import { expect, test } from '@playwright/test';
 import { createApp } from '../../src/app.js';
 import { API_ROUTES as routes } from '../../src/constants/index.js';
 import { createContainer } from '../../src/container.js';
-import type { User, UserStatus } from '../../src/models/user.model.js';
-import type { IAdminCompanyRepository } from '../../src/repositories/interfaces/admin/admin-company.repository.interface.js';
+import type { UserStatus } from '../../src/models/user.model.js';
+import type {
+  IAdminCompanyRepository,
+  RecruiterWithOrganization,
+} from '../../src/repositories/interfaces/admin/admin-company.repository.interface.js';
 import { provisionAdmin } from '../admin-account.js';
 import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
 import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
@@ -13,27 +16,36 @@ import { InMemoryUserRepository } from '../repositories/in-memory-user.repositor
 class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
   constructor(private readonly users: InMemoryUserRepository) {}
 
-  public async findAllRecruiters(): Promise<User[]> {
+  public async findAllRecruiters(): Promise<RecruiterWithOrganization[]> {
     const all = await this.users.findAll();
     return all
       .filter((user) => user.role === 'RECRUITER')
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((user) => ({ user, organization: null }));
   }
 
-  public async findRecruiterById(companyId: string): Promise<User | null> {
+  public async findRecruiterById(
+    companyId: string,
+  ): Promise<RecruiterWithOrganization | null> {
     const found = await this.users.findById(companyId);
-    return found && found.role === 'RECRUITER' ? found : null;
+    return found && found.role === 'RECRUITER'
+      ? { user: found, organization: null }
+      : null;
   }
 
   public async updateRecruiterStatus(
     companyId: string,
     status: UserStatus,
-  ): Promise<User | null> {
+  ): Promise<RecruiterWithOrganization | null> {
     const found = await this.users.findById(companyId);
     if (!found || found.role !== 'RECRUITER') {
       return null;
     }
-    return this.users.update(companyId, { status, updatedAt: new Date() });
+    const updated = await this.users.update(companyId, {
+      status,
+      updatedAt: new Date(),
+    });
+    return updated ? { user: updated, organization: null } : null;
   }
 
   public async deleteRecruiterById(companyId: string): Promise<boolean> {
