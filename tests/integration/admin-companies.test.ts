@@ -42,8 +42,7 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
       if (query.tab !== 'all' && mapUserTab(user.status) !== query.tab) return false;
       if (search) {
         return (
-          user.name.toLowerCase().includes(search) ||
-          user.email.toLowerCase().includes(search)
+          user.name.toLowerCase().includes(search) || user.email.toLowerCase().includes(search)
         );
       }
       return true;
@@ -67,13 +66,9 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
     };
   }
 
-  public async findRecruiterById(
-    companyId: string,
-  ): Promise<RecruiterWithOrganization | null> {
+  public async findRecruiterById(companyId: string): Promise<RecruiterWithOrganization | null> {
     const found = await this.users.findById(companyId);
-    return found && found.role === 'RECRUITER'
-      ? { user: found, organization: null }
-      : null;
+    return found && found.role === 'RECRUITER' ? { user: found, organization: null } : null;
   }
 
   public async updateRecruiterStatus(
@@ -180,7 +175,13 @@ test('admin companies API enforces admin access and supports list, detail, block
       success: boolean;
       data: {
         companies: Array<Record<string, unknown>>;
-        stats: { total: number; verified: number; pending: number; rejected: number; flagged: number };
+        stats: {
+          total: number;
+          verified: number;
+          pending: number;
+          rejected: number;
+          flagged: number;
+        };
       };
     };
 
@@ -198,9 +199,12 @@ test('admin companies API enforces admin access and supports list, detail, block
       expect(company).not.toHaveProperty('password');
     }
 
-    const filteredRes = await request.get(`${companiesUrl}?tab=verified&search=nexa&page=1&limit=20`, {
-      headers: authHeaders,
-    });
+    const filteredRes = await request.get(
+      `${companiesUrl}?tab=verified&search=nexa&page=1&limit=20`,
+      {
+        headers: authHeaders,
+      },
+    );
     expect(filteredRes.status()).toBe(200);
     const filteredBody = (await filteredRes.json()) as {
       data: {

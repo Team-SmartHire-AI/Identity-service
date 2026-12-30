@@ -26,9 +26,7 @@ function makeRecruiter(overrides: Partial<User> = {}): User {
   };
 }
 
-function makeOrganization(
-  overrides: Partial<OrganizationDbRecord> = {},
-): OrganizationDbRecord {
+function makeOrganization(overrides: Partial<OrganizationDbRecord> = {}): OrganizationDbRecord {
   const now = new Date('2026-01-16T10:00:00.000Z');
   return {
     id: 'org-1',
@@ -58,9 +56,7 @@ function effectiveTab(row: RecruiterWithOrganization): Exclude<AdminCompanyTab, 
   return 'pending';
 }
 
-function createFakeRepo(
-  initial: RecruiterWithOrganization[],
-): IAdminCompanyRepository {
+function createFakeRepo(initial: RecruiterWithOrganization[]): IAdminCompanyRepository {
   let rows = [...initial];
   return {
     findRecruitersPage: async (query: FindRecruitersPageQuery) => {
@@ -105,22 +101,14 @@ function createFakeRepo(
     findRecruiterById: async (id) =>
       rows.find((r) => r.user.id === id && r.user.role === 'RECRUITER') ?? null,
     updateRecruiterStatus: async (id, status: UserStatus) => {
-      const idx = rows.findIndex(
-        (r) => r.user.id === id && r.user.role === 'RECRUITER',
-      );
+      const idx = rows.findIndex((r) => r.user.id === id && r.user.role === 'RECRUITER');
       if (idx === -1) return null;
       const current = rows[idx]!;
       const orgStatus =
-        status === 'SUSPENDED'
-          ? 'SUSPENDED'
-          : status === 'ACTIVE'
-            ? 'VERIFIED'
-            : 'PENDING';
+        status === 'SUSPENDED' ? 'SUSPENDED' : status === 'ACTIVE' ? 'VERIFIED' : 'PENDING';
       const updated: RecruiterWithOrganization = {
         user: { ...current.user, status },
-        organization: current.organization
-          ? { ...current.organization, status: orgStatus }
-          : null,
+        organization: current.organization ? { ...current.organization, status: orgStatus } : null,
       };
       rows[idx] = updated;
       return updated;
@@ -262,9 +250,9 @@ describe('AdminCompanyService', () => {
 
     await service.deleteCompany('rec-1');
     await expect(service.getCompanyById('rec-1')).rejects.toBeInstanceOf(AppError);
-    await expect(
-      service.updateCompanyStatus('rec-1', { blocked: true }),
-    ).rejects.toBeInstanceOf(AppError);
+    await expect(service.updateCompanyStatus('rec-1', { blocked: true })).rejects.toBeInstanceOf(
+      AppError,
+    );
     await expect(service.deleteCompany('rec-1')).rejects.toBeInstanceOf(AppError);
   });
 });

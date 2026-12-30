@@ -11,9 +11,7 @@ import type {
   RecruiterWithOrganization,
 } from '../../interfaces/admin/admin-company.repository.interface.js';
 
-function mapUserStatusToOrgStatus(
-  status: UserStatus,
-): OrganizationDbRecord['status'] | null {
+function mapUserStatusToOrgStatus(status: UserStatus): OrganizationDbRecord['status'] | null {
   switch (status) {
     case 'SUSPENDED':
       return 'SUSPENDED';
@@ -76,9 +74,7 @@ function buildSearchCondition(search?: string): SQL | undefined {
 export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
   constructor(private readonly db: Database) {}
 
-  public async findRecruitersPage(
-    query: FindRecruitersPageQuery,
-  ): Promise<RecruitersPageResult> {
+  public async findRecruitersPage(query: FindRecruitersPageQuery): Promise<RecruitersPageResult> {
     const baseWhere = eq(users.role, 'RECRUITER');
     const verifiedExpr = buildTabCondition('verified')!;
     const rejectedExpr = buildTabCondition('rejected')!;
@@ -150,9 +146,7 @@ export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
     };
   }
 
-  public async findRecruiterById(
-    companyId: string,
-  ): Promise<RecruiterWithOrganization | null> {
+  public async findRecruiterById(companyId: string): Promise<RecruiterWithOrganization | null> {
     const [row] = await this.db
       .select({
         user: users,

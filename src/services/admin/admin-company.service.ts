@@ -116,10 +116,7 @@ export class AdminCompanyService implements IAdminCompanyService {
     input: UpdateAdminCompanyStatusDto,
   ): Promise<AdminCompanyDto> {
     const nextStatus: UserStatus = input.blocked ? 'SUSPENDED' : 'ACTIVE';
-    const updated = await this.adminCompanyRepository.updateRecruiterStatus(
-      companyId,
-      nextStatus,
-    );
+    const updated = await this.adminCompanyRepository.updateRecruiterStatus(companyId, nextStatus);
     if (!updated) {
       throw AppError.notFound(RESPONSE_MESSAGES.ADMIN_COMPANY_NOT_FOUND);
     }
