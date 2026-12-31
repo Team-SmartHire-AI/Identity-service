@@ -1,4 +1,9 @@
+import dotenv from 'dotenv';
 import { defineConfig } from 'vitest/config';
+
+dotenv.config({ quiet: true });
+process.env['DATABASE_URL'] ??= 'postgresql://test:test@localhost:5432/identity_test';
+process.env['RABBITMQ_URL'] ??= 'amqp://test:test@localhost:5672';
 
 export default defineConfig({
   test: {
