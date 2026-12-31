@@ -10,6 +10,8 @@ export const API_ROUTES = {
   ADMIN_PREFIX: '/admin',
   ADMIN_ME: '/me',
   ADMIN_PROFILE: '/profile',
+  ORGANIZATION_PREFIX: '/organization',
+  ORGANIZATION_PROFILE: '/profile',
   AUTH_GOOGLE: '/google',
   AUTH_GOOGLE_CALLBACK: '/google/callback',
   AUTH_GITHUB: '/github',

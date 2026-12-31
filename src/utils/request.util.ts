@@ -1,4 +1,15 @@
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import { RESPONSE_MESSAGES } from '../constants/index.js';
+import type { AuthUserDto } from '../dtos/auth.dto.js';
+import { AppError } from '../errors/app.error.js';
+
+export function getAuthenticatedUserId(res: Response, localsKey: 'admin' | 'recruiter'): string {
+  const actor = res.locals[localsKey] as AuthUserDto | undefined;
+  if (!actor?.id) {
+    throw AppError.unauthorized(RESPONSE_MESSAGES.AUTHENTICATION_REQUIRED);
+  }
+  return actor.id;
+}
 
 export function getSanitizedRequestPath(
   req: Pick<Request, 'originalUrl' | 'baseUrl' | 'path'>,

@@ -7,10 +7,19 @@ import { GoogleAuthController } from './controllers/google-auth.controller.js';
 import { GithubAuthController } from './controllers/github-auth.controller.js';
 import { AdminProfileController } from './controllers/admin/admin-profile.controller.js';
 import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface.js';
+import { OrganizationProfileController } from './controllers/organization/organization-profile.controller.js';
+import type { IOrganizationProfileController } from './controllers/interfaces/organization/organization-profile.controller.interface.js';
 import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository.js';
 import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface.js';
+import { DrizzleOrganizationProfileRepository } from './repositories/implementations/organization/drizzle-organization-profile.repository.js';
+import type { IOrganizationProfileRepository } from './repositories/interfaces/organization/organization-profile.repository.interface.js';
 import { AdminProfileService } from './services/admin/admin-profile.service.js';
 import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface.js';
+import { OrganizationProfileService } from './services/organization/organization-profile.service.js';
+import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface.js';
+import { RecruiterAuthorizationService } from './services/recruiter-authorization.service.js';
+import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface.js';
+import { requireRecruiter } from './middlewares/require-recruiter.middleware.js';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
 import { DrizzleOAuthStateRepository } from './repositories/implementations/drizzle-oauth-state.repository.js';
@@ -81,6 +90,11 @@ export interface AppContainer {
   adminProfileRepository: IAdminProfileRepository;
   adminProfileService: IAdminProfileService;
   adminProfileController: IAdminProfileController;
+  recruiterAuthorization: IRecruiterAuthorizationService;
+  recruiterGuard: RequestHandler;
+  organizationProfileRepository: IOrganizationProfileRepository;
+  organizationProfileService: IOrganizationProfileService;
+  organizationProfileController: IOrganizationProfileController;
   googleUserRepository: IGoogleUserRepository;
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
@@ -195,6 +209,17 @@ export function createContainer(
     overrides.adminProfileService ?? new AdminProfileService(adminProfileRepository);
   const adminProfileController =
     overrides.adminProfileController ?? new AdminProfileController(adminProfileService);
+  const recruiterAuthorization =
+    overrides.recruiterAuthorization ??
+    new RecruiterAuthorizationService(tokenService, userRepository, refreshTokenRepository);
+  const organizationProfileRepository =
+    overrides.organizationProfileRepository ?? new DrizzleOrganizationProfileRepository(db);
+  const organizationProfileService =
+    overrides.organizationProfileService ??
+    new OrganizationProfileService(organizationProfileRepository);
+  const organizationProfileController =
+    overrides.organizationProfileController ??
+    new OrganizationProfileController(organizationProfileService);
   const resumeRepository = overrides.resumeRepository ?? new DrizzleResumeRepository(db);
   const fileStorageService =
     overrides.fileStorageService ?? new LocalFileStorageService(RESUME_CONFIG.STORAGE_DIR);
@@ -212,6 +237,11 @@ export function createContainer(
     adminProfileRepository,
     adminProfileService,
     adminProfileController,
+    recruiterAuthorization,
+    recruiterGuard: overrides.recruiterGuard ?? requireRecruiter(recruiterAuthorization),
+    organizationProfileRepository,
+    organizationProfileService,
+    organizationProfileController,
     candidateGuard,
     resumeRepository,
     fileStorageService,
