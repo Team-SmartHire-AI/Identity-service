@@ -18,7 +18,7 @@
     "format:check": "prettier --check .",
     "test": "tsx tests/run.ts",
     "test:unit": "vitest run",
-    "test:integration": "playwright test",
+    "test:integration": "node tests/run-playwright.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
@@ -27,7 +27,7 @@
     "db:studio": "drizzle-kit studio",
     "admin:provision": "tsx src/cli/provision-admin.ts",
     "admin:rotate-password": "tsx src/cli/rotate-admin-password.ts",
-    "test:suites": "vitest run && playwright test"
+    "test:suites": "vitest run && npm run test:integration"
   },
   "keywords": [
     "smarthire",
