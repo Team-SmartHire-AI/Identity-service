@@ -1,0 +1,16 @@
+services:
+  identity-service:
+    build: .
+    container_name: smarthire-identity-service
+    env_file:
+      - .env
+    ports:
+      - '127.0.0.1:${PORT:-3001}:${PORT:-3001}'
+    networks:
+      - smarthire-network
+    restart: unless-stopped
+
+networks:
+  smarthire-network:
+    external: true
+    name: smarthire-network
