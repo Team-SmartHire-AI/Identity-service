@@ -1,0 +1,28 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: identity
+      POSTGRES_DB: identity_ci
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing ephemeral Postgres password}
+    ports:
+      - '127.0.0.1::5432'
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'identity', '-d', 'identity_ci']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: identity
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?missing ephemeral RabbitMQ password}
+      RABBITMQ_DEFAULT_VHOST: identity-ci
+    ports:
+      - '127.0.0.1::5672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      interval: 5s
+      timeout: 10s
+      retries: 30
