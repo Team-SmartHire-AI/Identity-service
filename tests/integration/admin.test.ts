@@ -1,14 +1,14 @@
-import { ADMIN_LOGIN_LIMITS } from '../../src/routes/admin.routes.js';
-import { provisionAdmin } from '../admin-account.js';
-import { API_ROUTES as routes } from '../../src/constants/index.js';
+import { ADMIN_LOGIN_LIMITS } from '../../src/routes/admin.routes.ts';
+import { provisionAdmin } from '../admin-account.ts';
+import { API_ROUTES as routes } from '../../src/constants/index.ts';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { createApp } from '../../src/app.js';
-import { createContainer } from '../../src/container.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
+import { createApp } from '../../src/app.ts';
+import { createContainer } from '../../src/container.ts';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.ts';
 
 test('admin workspace requires an active, provisioned admin and a current session', async ({
   request,

@@ -1,6 +1,6 @@
-import type { AppContainer } from '../container.js';
+import type { AppContainer } from '../container.ts';
 import { Router } from 'express';
-import { API_ROUTES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
+import { API_ROUTES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.ts';
 
 export function createGoogleRouter(google?: AppContainer['googleController']): Router {
   const router = Router();

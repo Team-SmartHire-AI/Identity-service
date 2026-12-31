@@ -1,9 +1,9 @@
-import type { OrganizationProfileRecord } from '../../../db/schema/organization-profiles.schema.js';
+import type { OrganizationProfileRecord } from '../../../db/schema/organization-profiles.schema.ts';
 import type {
   AdminCompanyStatsDto,
   AdminCompanyTab,
-} from '../../../dtos/admin/admin-company.dto.js';
-import type { User, UserStatus } from '../../../models/user.model.js';
+} from '../../../dtos/admin/admin-company.dto.ts';
+import type { User, UserStatus } from '../../../models/user.model.ts';
 
 export interface RecruiterWithOrganization {
   user: User;

@@ -2,20 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from '@playwright/test';
-import { createApp } from '../../src/app.js';
-import { createContainer } from '../../src/container.js';
-import type { User } from '../../src/models/user.model.js';
-import type { IGithubUserRepository } from '../../src/repositories/interfaces/github-user.repository.interface.js';
+import { createApp } from '../../src/app.ts';
+import { createContainer } from '../../src/container.ts';
+import type { User } from '../../src/models/user.model.ts';
+import type { IGithubUserRepository } from '../../src/repositories/interfaces/github-user.repository.interface.ts';
 import type {
   CreateOAuthStateInput,
   IOAuthStateRepository,
-} from '../../src/repositories/interfaces/oauth-state.repository.interface.js';
+} from '../../src/repositories/interfaces/oauth-state.repository.interface.ts';
 import type {
   GithubIdentity,
   IGithubProvider,
-} from '../../src/services/interfaces/github-auth.interface.js';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+} from '../../src/services/interfaces/github-auth.interface.ts';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
 
 const githubConfig = {
   clientId: 'github-client-id',

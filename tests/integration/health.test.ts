@@ -6,14 +6,14 @@ import {
   request as playwrightRequest,
   test,
 } from '@playwright/test';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.js';
+import { createApp } from '../../src/app.ts';
+import { env } from '../../src/config/env.ts';
 import {
   API_ROUTES,
   HEALTH_STATUS_VALUES,
   HTTP_STATUS,
   RESPONSE_MESSAGES,
-} from '../../src/constants/index.js';
+} from '../../src/constants/index.ts';
 
 test.describe('GET /health', () => {
   let server: Server;

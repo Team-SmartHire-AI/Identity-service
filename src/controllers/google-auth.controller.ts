@@ -1,11 +1,11 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import type { GoogleConfig } from '../config/env.js';
-import { logger } from '../config/logger.js';
-import { GOOGLE_FLOW_MS } from '../services/google-auth.service.js';
-import type { IGoogleAuthService } from '../services/interfaces/google-auth.interface.js';
-import { extractCookieValue } from '../utils/request.util.js';
-import { setRefreshTokenCookie } from '../utils/refresh-cookie.js';
+import type { GoogleConfig } from '../config/env.ts';
+import { logger } from '../config/logger.ts';
+import { GOOGLE_FLOW_MS } from '../services/google-auth.service.ts';
+import type { IGoogleAuthService } from '../services/interfaces/google-auth.interface.ts';
+import { extractCookieValue } from '../utils/request.util.ts';
+import { setRefreshTokenCookie } from '../utils/refresh-cookie.ts';
 
 const callbackQuery = z.object({
   state: z.string().length(43),

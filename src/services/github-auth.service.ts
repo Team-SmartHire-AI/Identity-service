@@ -1,10 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { AppError } from '../errors/app.error.js';
-import type { IGithubUserRepository } from '../repositories/interfaces/github-user.repository.interface.js';
-import type { IOAuthStateRepository } from '../repositories/interfaces/oauth-state.repository.interface.js';
-import type { IGithubAuthService, IGithubProvider } from './interfaces/github-auth.interface.js';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
-import type { ILoginSessionService } from './login-session.service.js';
+import { AppError } from '../errors/app.error.ts';
+import type { IGithubUserRepository } from '../repositories/interfaces/github-user.repository.interface.ts';
+import type { IOAuthStateRepository } from '../repositories/interfaces/oauth-state.repository.interface.ts';
+import type { IGithubAuthService, IGithubProvider } from './interfaces/github-auth.interface.ts';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface.ts';
+import type { ILoginSessionService } from './login-session.service.ts';
 
 export const GITHUB_FLOW_MS = 10 * 60 * 1000;
 const GITHUB_PROVIDER = 'github';

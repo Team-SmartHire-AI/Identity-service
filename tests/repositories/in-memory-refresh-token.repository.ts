@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type {
   CreateRefreshTokenInput,
   RefreshTokenRecord,
-} from '../../src/models/refresh-token.model.js';
+} from '../../src/models/refresh-token.model.ts';
 import type {
   CreateLoginSessionInput,
   IRefreshTokenRepository,
   RotateRefreshTokenInput,
-} from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
-import { BaseInMemoryRepository } from './base-in-memory.repository.js';
-import type { InMemoryUserRepository } from './in-memory-user.repository.js';
+} from '../../src/repositories/interfaces/refresh-token.repository.interface.ts';
+import { BaseInMemoryRepository } from './base-in-memory.repository.ts';
+import type { InMemoryUserRepository } from './in-memory-user.repository.ts';
 
 export class InMemoryRefreshTokenRepository
   extends BaseInMemoryRepository<RefreshTokenRecord, string>

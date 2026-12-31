@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VALIDATION_MESSAGES } from '../constants/index.js';
+import { VALIDATION_MESSAGES } from '../constants/index.ts';
 
 const PERSONAL_EMAIL_DOMAINS = new Set([
   'gmail.com',

@@ -4,21 +4,21 @@ const { publishRabbitMqEventMock } = vi.hoisted(() => ({
   publishRabbitMqEventMock: vi.fn(),
 }));
 
-vi.mock('../../src/config/env.js', () => ({
+vi.mock('../../src/config/env.ts', () => ({
   env: {
     isTest: false,
     rabbitmqExchange: 'smarthire.identity',
   },
 }));
 
-vi.mock('../../src/config/rabbitmq.js', () => ({
+vi.mock('../../src/config/rabbitmq.ts', () => ({
   publishRabbitMqEvent: publishRabbitMqEventMock,
 }));
 
 import {
   ROUTING_KEYS,
   RabbitMqAuthEventPublisher,
-} from '../../src/services/rabbitmq-auth-event.publisher.js';
+} from '../../src/services/rabbitmq-auth-event.publisher.ts';
 
 describe('RabbitMqAuthEventPublisher', () => {
   beforeEach(() => {

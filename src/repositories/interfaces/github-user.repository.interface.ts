@@ -1,5 +1,5 @@
-import type { User } from '../../models/user.model.js';
-import type { GithubIdentity } from '../../services/interfaces/github-auth.interface.js';
+import type { User } from '../../models/user.model.ts';
+import type { GithubIdentity } from '../../services/interfaces/github-auth.interface.ts';
 
 export interface IGithubUserRepository {
   findByGithubId(githubId: string): Promise<User | null>;

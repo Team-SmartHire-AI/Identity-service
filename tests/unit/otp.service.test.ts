@@ -1,16 +1,16 @@
-import { LoginSessionService } from '../../src/services/login-session.service.js';
+import { LoginSessionService } from '../../src/services/login-session.service.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { env } from '../../src/config/env.js';
-import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../src/constants/index.js';
-import { AuthService } from '../../src/services/auth.service.js';
-import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface.js';
-import { ScryptPasswordHasher } from '../../src/services/password-hasher.service.js';
-import { HmacTokenService } from '../../src/services/token.service.js';
-import { hashOtp } from '../../src/utils/otp.util.js';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
-import { InMemoryPasswordResetTokenRepository } from '../repositories/in-memory-password-reset-token.repository.js';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+import { env } from '../../src/config/env.ts';
+import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../src/constants/index.ts';
+import { AuthService } from '../../src/services/auth.service.ts';
+import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface.ts';
+import { ScryptPasswordHasher } from '../../src/services/password-hasher.service.ts';
+import { HmacTokenService } from '../../src/services/token.service.ts';
+import { hashOtp } from '../../src/utils/otp.util.ts';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.ts';
+import { InMemoryPasswordResetTokenRepository } from '../repositories/in-memory-password-reset-token.repository.ts';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
 
 function createOtpTestContext(options: { failEventPublish?: boolean } = {}) {
   const userRepository = new InMemoryUserRepository();

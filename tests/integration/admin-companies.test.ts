@@ -1,19 +1,19 @@
 import { once } from 'node:events';
 import { expect, test } from '@playwright/test';
-import { createApp } from '../../src/app.js';
-import { API_ROUTES as routes } from '../../src/constants/index.js';
-import { createContainer } from '../../src/container.js';
-import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.js';
-import type { UserStatus } from '../../src/models/user.model.js';
+import { createApp } from '../../src/app.ts';
+import { API_ROUTES as routes } from '../../src/constants/index.ts';
+import { createContainer } from '../../src/container.ts';
+import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.ts';
+import type { UserStatus } from '../../src/models/user.model.ts';
 import type {
   FindRecruitersPageQuery,
   IAdminCompanyRepository,
   RecruiterWithOrganization,
-} from '../../src/repositories/interfaces/admin/admin-company.repository.interface.js';
-import { provisionAdmin } from '../admin-account.js';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+} from '../../src/repositories/interfaces/admin/admin-company.repository.interface.ts';
+import { provisionAdmin } from '../admin-account.ts';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.ts';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
 
 function mapUserTab(status: UserStatus): Exclude<AdminCompanyTab, 'all'> {
   if (status === 'ACTIVE') return 'verified';

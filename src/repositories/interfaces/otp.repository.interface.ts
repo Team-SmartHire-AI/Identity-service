@@ -1,6 +1,6 @@
-import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.js';
-import type { User } from '../../models/user.model.js';
-import type { IBaseRepository } from './base.repository.interface.js';
+import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.ts';
+import type { User } from '../../models/user.model.ts';
+import type { IBaseRepository } from './base.repository.interface.ts';
 
 export interface IOtpRepository extends IBaseRepository<OtpRecord, string> {
   findLatestByUserId(userId: string, purpose?: OtpPurpose): Promise<OtpRecord | null>;

@@ -1,18 +1,18 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/app.js';
-import { createContainer } from '../../src/container.js';
-import type { Database } from '../../src/db/index.js';
+import { createApp } from '../../src/app.ts';
+import { createContainer } from '../../src/container.ts';
+import type { Database } from '../../src/db/index.ts';
 import type {
   CreateOrganizationProfileInput,
   OrganizationProfile,
-} from '../../src/models/organization-profile.model.js';
-import type { UserRecord } from '../../src/db/schema/users.schema.js';
-import { DrizzleOrganizationProfileRepository } from '../../src/repositories/implementations/organization/drizzle-organization-profile.repository.js';
-import type { IOrganizationProfileRepository } from '../../src/repositories/interfaces/organization/organization-profile.repository.interface.js';
-import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
-import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
-import type { ITokenService } from '../../src/services/interfaces/token.service.interface.js';
+} from '../../src/models/organization-profile.model.ts';
+import type { UserRecord } from '../../src/db/schema/users.schema.ts';
+import { DrizzleOrganizationProfileRepository } from '../../src/repositories/implementations/organization/drizzle-organization-profile.repository.ts';
+import type { IOrganizationProfileRepository } from '../../src/repositories/interfaces/organization/organization-profile.repository.interface.ts';
+import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.ts';
+import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.ts';
+import type { ITokenService } from '../../src/services/interfaces/token.service.interface.ts';
 
 function createInMemoryOrgRepo(): IOrganizationProfileRepository {
   const store = new Map<string, OrganizationProfile>();

@@ -1,11 +1,11 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import type { GithubConfig } from '../config/env.js';
-import { logger } from '../config/logger.js';
-import { GITHUB_FLOW_MS } from '../services/github-auth.service.js';
-import type { IGithubAuthService } from '../services/interfaces/github-auth.interface.js';
-import { setRefreshTokenCookie } from '../utils/refresh-cookie.js';
-import { extractCookieValue } from '../utils/request.util.js';
+import type { GithubConfig } from '../config/env.ts';
+import { logger } from '../config/logger.ts';
+import { GITHUB_FLOW_MS } from '../services/github-auth.service.ts';
+import type { IGithubAuthService } from '../services/interfaces/github-auth.interface.ts';
+import { setRefreshTokenCookie } from '../utils/refresh-cookie.ts';
+import { extractCookieValue } from '../utils/request.util.ts';
 
 const callbackQuery = z.object({
   state: z.string().length(43),

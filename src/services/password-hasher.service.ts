@@ -1,5 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface.ts';
 
 const SCRYPT_KEY_LENGTH = 64;
 const SALT_BYTES = 16;

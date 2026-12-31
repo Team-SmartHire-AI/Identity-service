@@ -1,8 +1,8 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
-import { GOOGLE_OAUTH } from '../constants/index.js';
-import type { GoogleConfig } from '../config/env.js';
-import type { GoogleIdentity, IGoogleProvider } from './interfaces/google-auth.interface.js';
+import { GOOGLE_OAUTH } from '../constants/index.ts';
+import type { GoogleConfig } from '../config/env.ts';
+import type { GoogleIdentity, IGoogleProvider } from './interfaces/google-auth.interface.ts';
 
 const claims = z.object({
   sub: z.string().min(1).max(255),

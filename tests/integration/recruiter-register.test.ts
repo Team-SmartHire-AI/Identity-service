@@ -7,18 +7,18 @@ import {
   test,
 } from '@playwright/test';
 import type { Express } from 'express';
-import { createApp } from '../../src/app.js';
+import { createApp } from '../../src/app.ts';
 import {
   API_ROUTES,
   ERROR_CODES,
   HTTP_STATUS,
   RESPONSE_MESSAGES,
-} from '../../src/constants/index.js';
-import { createContainer } from '../../src/container.js';
-import { AppError } from '../../src/errors/app.error.js';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
-import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
+} from '../../src/constants/index.ts';
+import { createContainer } from '../../src/container.ts';
+import { AppError } from '../../src/errors/app.error.ts';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.ts';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
+import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.ts';
 
 const RECRUITER_REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RECRUITER_REGISTER}`;
 

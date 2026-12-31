@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
-import { API_ROUTES } from '../constants/routes.constants.js';
-import { AppError } from '../errors/app.error.js';
+import { API_ROUTES } from '../constants/routes.constants.ts';
+import { AppError } from '../errors/app.error.ts';
 
 export function checkAuthOrigin(allowedOrigins: readonly string[]): RequestHandler {
   return (req, res, next) => {

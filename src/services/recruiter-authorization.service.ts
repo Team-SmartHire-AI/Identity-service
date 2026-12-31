@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import type { AuthUserDto } from '../dtos/auth.dto.js';
-import { AppError } from '../errors/app.error.js';
-import { AuthMapper } from '../mappers/auth.mapper.js';
-import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.js';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
-import type { IRecruiterAuthorizationService } from './interfaces/recruiter-authorization.service.interface.js';
-import type { ITokenService } from './interfaces/token.service.interface.js';
+import { RESPONSE_MESSAGES } from '../constants/index.ts';
+import type { AuthUserDto } from '../dtos/auth.dto.ts';
+import { AppError } from '../errors/app.error.ts';
+import { AuthMapper } from '../mappers/auth.mapper.ts';
+import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.ts';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.ts';
+import type { IRecruiterAuthorizationService } from './interfaces/recruiter-authorization.service.interface.ts';
+import type { ITokenService } from './interfaces/token.service.interface.ts';
 
 export class RecruiterAuthorizationService implements IRecruiterAuthorizationService {
   constructor(

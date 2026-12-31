@@ -1,7 +1,7 @@
 import { Pool, type PoolConfig } from 'pg';
-import { LOG_MESSAGES } from '../constants/index.js';
-import { env } from './env.js';
-import { logger } from './logger.js';
+import { LOG_MESSAGES } from '../constants/index.ts';
+import { env } from './env.ts';
+import { logger } from './logger.ts';
 
 const PG_POOL_DEFAULTS = {
   MAX_CONNECTIONS: 10,

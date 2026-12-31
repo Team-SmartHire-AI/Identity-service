@@ -1,6 +1,6 @@
 import type { Response } from 'express';
-import { env } from '../config/env.js';
-import { AUTH_COOKIE_CONFIG } from '../constants/index.js';
+import { env } from '../config/env.ts';
+import { AUTH_COOKIE_CONFIG } from '../constants/index.ts';
 
 export function setRefreshTokenCookie(res: Response, refreshToken: string, maxAge: number): void {
   res.cookie(AUTH_COOKIE_CONFIG.REFRESH_TOKEN_NAME, refreshToken, {

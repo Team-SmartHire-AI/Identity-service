@@ -1,9 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { AppError } from '../errors/app.error.js';
-import type { IGoogleUserRepository } from '../repositories/interfaces/google-user.repository.interface.js';
-import type { IGoogleAuthService, IGoogleProvider } from './interfaces/google-auth.interface.js';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
-import type { ILoginSessionService } from './login-session.service.js';
+import { AppError } from '../errors/app.error.ts';
+import type { IGoogleUserRepository } from '../repositories/interfaces/google-user.repository.interface.ts';
+import type { IGoogleAuthService, IGoogleProvider } from './interfaces/google-auth.interface.ts';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface.ts';
+import type { ILoginSessionService } from './login-session.service.ts';
 
 export const GOOGLE_FLOW_MS = 10 * 60 * 1000;
 const random = () => randomBytes(32).toString('base64url');

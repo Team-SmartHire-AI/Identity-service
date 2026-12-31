@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { logger } from '../config/logger.js';
-import { APP_LIMITS, HTTP_HEADERS, HTTP_STATUS, LOG_MESSAGES } from '../constants/index.js';
-import { getSanitizedRequestPath } from '../utils/request.util.js';
+import { logger } from '../config/logger.ts';
+import { APP_LIMITS, HTTP_HEADERS, HTTP_STATUS, LOG_MESSAGES } from '../constants/index.ts';
+import { getSanitizedRequestPath } from '../utils/request.util.ts';
 
 export function requestLoggerMiddleware(req: Request, res: Response, next: NextFunction): void {
   const incomingRequestId = req.header(HTTP_HEADERS.REQUEST_ID);

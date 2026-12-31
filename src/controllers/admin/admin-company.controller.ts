@@ -1,12 +1,12 @@
 import type { Request, Response } from 'express';
-import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index.js';
+import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index.ts';
 import type {
   ListAdminCompaniesQueryDto,
   UpdateAdminCompanyStatusDto,
-} from '../../dtos/admin/admin-company.dto.js';
-import type { IAdminCompanyService } from '../../services/interfaces/admin/admin-company.service.interface.js';
-import { sendSuccess } from '../../utils/api-response.js';
-import type { IAdminCompanyController } from '../interfaces/admin/admin-company.controller.interface.js';
+} from '../../dtos/admin/admin-company.dto.ts';
+import type { IAdminCompanyService } from '../../services/interfaces/admin/admin-company.service.interface.ts';
+import { sendSuccess } from '../../utils/api-response.ts';
+import type { IAdminCompanyController } from '../interfaces/admin/admin-company.controller.interface.ts';
 
 export class AdminCompanyController implements IAdminCompanyController {
   constructor(private readonly adminCompanyService: IAdminCompanyService) {}

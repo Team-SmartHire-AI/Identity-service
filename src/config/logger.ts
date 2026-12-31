@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import pino, { type Logger, type LoggerOptions } from 'pino';
-import { env } from './env.js';
+import { env } from './env.ts';
 
 const require = createRequire(import.meta.url);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { VALIDATION_MESSAGES } from '../../src/constants/index.js';
-import { recruiterRegisterBodySchema } from '../../src/validators/auth.validator.js';
+import { VALIDATION_MESSAGES } from '../../src/constants/index.ts';
+import { recruiterRegisterBodySchema } from '../../src/validators/auth.validator.ts';
 
 describe('recruiterRegisterBodySchema', () => {
   it('accepts valid companyName, business email, and password and strips privileged fields', () => {

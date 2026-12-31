@@ -1,4 +1,4 @@
-import type { UserRole, UserStatus } from '../../models/user.model.js';
+import type { UserRole, UserStatus } from '../../models/user.model.ts';
 
 export interface AdminProfileDto {
   id: string;

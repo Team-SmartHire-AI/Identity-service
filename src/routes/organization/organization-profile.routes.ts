@@ -1,11 +1,11 @@
 import { Router, type RequestHandler } from 'express';
-import { API_ROUTES } from '../../constants/index.js';
-import type { IOrganizationProfileController } from '../../controllers/interfaces/organization/organization-profile.controller.interface.js';
-import { validate } from '../../middlewares/validate.middleware.js';
+import { API_ROUTES } from '../../constants/index.ts';
+import type { IOrganizationProfileController } from '../../controllers/interfaces/organization/organization-profile.controller.interface.ts';
+import { validate } from '../../middlewares/validate.middleware.ts';
 import {
   createOrganizationProfileBodySchema,
   updateOrganizationProfileBodySchema,
-} from '../../validators/organization/organization-profile.validator.js';
+} from '../../validators/organization/organization-profile.validator.ts';
 
 export function createOrganizationProfileRouter(
   organizationProfileController: IOrganizationProfileController,

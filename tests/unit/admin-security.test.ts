@@ -1,9 +1,9 @@
 import { scryptSync } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { AdminProvisioningService } from '../../src/services/admin-provisioning.service.js';
-import { AdminLoginService } from '../../src/services/admin-login.service.js';
-import { ScryptPasswordHasher } from '../../src/services/password-hasher.service.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+import { AdminProvisioningService } from '../../src/services/admin-provisioning.service.ts';
+import { AdminLoginService } from '../../src/services/admin-login.service.ts';
+import { ScryptPasswordHasher } from '../../src/services/password-hasher.service.ts';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
 
 const input = { email: 'admin@example.test', password: 'Example-code-0937!' };
 

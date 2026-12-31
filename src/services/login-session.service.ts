@@ -1,13 +1,13 @@
-import { logger } from '../config/logger.js';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import type { AuthLoginResult } from '../dtos/auth.dto.js';
-import { AppError } from '../errors/app.error.js';
-import { AuthMapper } from '../mappers/auth.mapper.js';
-import type { User } from '../models/user.model.js';
-import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.js';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
-import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface.js';
-import type { ITokenService } from './interfaces/token.service.interface.js';
+import { logger } from '../config/logger.ts';
+import { RESPONSE_MESSAGES } from '../constants/index.ts';
+import type { AuthLoginResult } from '../dtos/auth.dto.ts';
+import { AppError } from '../errors/app.error.ts';
+import { AuthMapper } from '../mappers/auth.mapper.ts';
+import type { User } from '../models/user.model.ts';
+import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.ts';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.ts';
+import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface.ts';
+import type { ITokenService } from './interfaces/token.service.interface.ts';
 
 export interface ILoginSessionService extends Pick<IAuthService, 'refreshToken' | 'logout'> {
   create(user: User): Promise<AuthLoginResult>;

@@ -1,13 +1,13 @@
-import { RESPONSE_MESSAGES } from '../../constants/index.js';
+import { RESPONSE_MESSAGES } from '../../constants/index.ts';
 import type {
   CreateOrganizationProfileRequestDto,
   OrganizationProfileDto,
   UpdateOrganizationProfileRequestDto,
-} from '../../dtos/organization/organization-profile.dto.js';
-import { AppError } from '../../errors/app.error.js';
-import { OrganizationProfileMapper } from '../../mappers/organization-profile.mapper.js';
-import type { IOrganizationProfileRepository } from '../../repositories/interfaces/organization/organization-profile.repository.interface.js';
-import type { IOrganizationProfileService } from '../interfaces/organization/organization-profile.service.interface.js';
+} from '../../dtos/organization/organization-profile.dto.ts';
+import { AppError } from '../../errors/app.error.ts';
+import { OrganizationProfileMapper } from '../../mappers/organization-profile.mapper.ts';
+import type { IOrganizationProfileRepository } from '../../repositories/interfaces/organization/organization-profile.repository.interface.ts';
+import type { IOrganizationProfileService } from '../interfaces/organization/organization-profile.service.interface.ts';
 
 export class OrganizationProfileService implements IOrganizationProfileService {
   constructor(private readonly organizationProfileRepository: IOrganizationProfileRepository) {}

@@ -1,5 +1,5 @@
 import { index, pgTable, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
-import { users } from './users.schema.js';
+import { users } from './users.schema.ts';
 
 export const refreshTokens = pgTable(
   'refresh_tokens',

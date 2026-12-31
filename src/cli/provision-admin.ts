@@ -2,10 +2,10 @@ import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import * as schema from '../db/schema/index.js';
-import { DrizzleUserRepository } from '../repositories/implementations/drizzle-user.repository.js';
-import { ScryptPasswordHasher } from '../services/password-hasher.service.js';
-import { AdminProvisioningService } from '../services/admin-provisioning.service.js';
+import * as schema from '../db/schema/index.ts';
+import { DrizzleUserRepository } from '../repositories/implementations/drizzle-user.repository.ts';
+import { ScryptPasswordHasher } from '../services/password-hasher.service.ts';
+import { AdminProvisioningService } from '../services/admin-provisioning.service.ts';
 
 async function provision() {
   const connectionString = z

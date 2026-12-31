@@ -1,7 +1,7 @@
-import { setRefreshTokenCookie } from '../utils/refresh-cookie.js';
+import { setRefreshTokenCookie } from '../utils/refresh-cookie.ts';
 import type { Request, Response } from 'express';
-import { env } from '../config/env.js';
-import { AUTH_COOKIE_CONFIG, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
+import { env } from '../config/env.ts';
+import { AUTH_COOKIE_CONFIG, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.ts';
 import type {
   ForgotPasswordRequestDto,
   LoginRequestDto,
@@ -11,12 +11,12 @@ import type {
   ResetPasswordRequestDto,
   RecruiterRegisterRequestDto,
   VerifyOtpRequestDto,
-} from '../dtos/auth.dto.js';
-import type { IAdminLoginService } from '../services/admin-login.service.js';
-import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
-import type { IAuthController } from './interfaces/auth.controller.interface.js';
-import { sendSuccess } from '../utils/api-response.js';
-import { extractCookieValue } from '../utils/request.util.js';
+} from '../dtos/auth.dto.ts';
+import type { IAdminLoginService } from '../services/admin-login.service.ts';
+import type { IAuthService } from '../services/interfaces/auth.service.interface.ts';
+import type { IAuthController } from './interfaces/auth.controller.interface.ts';
+import { sendSuccess } from '../utils/api-response.ts';
+import { extractCookieValue } from '../utils/request.util.ts';
 
 function extractBearerToken(authorizationHeader: string | undefined): string | null {
   if (!authorizationHeader) {

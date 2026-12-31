@@ -1,4 +1,4 @@
-import type { UserStatus } from '../../models/user.model.js';
+import type { UserStatus } from '../../models/user.model.ts';
 
 export type AdminCompanyStatus = 'pending' | 'flagged' | 'verified' | 'rejected';
 export type AdminCompanyTab = 'all' | 'pending' | 'verified' | 'rejected';
