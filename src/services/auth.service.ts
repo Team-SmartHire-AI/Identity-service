@@ -294,7 +294,6 @@ export class AuthService implements IAuthService {
     options: { suppressCooldownError?: boolean } = {},
   ): Promise<void> {
     const otp = generateNumericOtp();
-    logger.info({}, `Your OTP is: ${otp}`);
     const otpHash = hashOtp(otp, env.otpHmacSecret);
     const expiresAt = new Date(Date.now() + env.otpTtlSeconds * 1000);
 

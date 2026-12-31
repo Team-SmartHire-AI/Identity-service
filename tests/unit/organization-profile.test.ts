@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createContainer } from '../../src/container.js';
 import type {
-  NewOrganizationProfileRecord,
-  OrganizationProfileRecord,
-} from '../../src/db/schema/organization-profiles.schema.js';
+  CreateOrganizationProfileInput,
+  OrganizationProfile,
+} from '../../src/models/organization-profile.model.js';
 import type { UserRecord } from '../../src/db/schema/users.schema.js';
 import type { IOrganizationProfileRepository } from '../../src/repositories/interfaces/organization/organization-profile.repository.interface.js';
 import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
@@ -13,16 +13,16 @@ import type { IUserRepository } from '../../src/repositories/interfaces/user.rep
 import type { ITokenService } from '../../src/services/interfaces/token.service.interface.js';
 
 function createInMemoryOrgRepo(): IOrganizationProfileRepository {
-  const store = new Map<string, OrganizationProfileRecord>();
+  const store = new Map<string, OrganizationProfile>();
   let seq = 1;
 
   return {
     async findByUserId(userId) {
       return store.get(userId) ?? null;
     },
-    async create(data: NewOrganizationProfileRecord) {
+    async create(data: CreateOrganizationProfileInput) {
       const now = new Date();
-      const record: OrganizationProfileRecord = {
+      const record: OrganizationProfile = {
         id: `org-profile-${seq++}`,
         userId: data.userId,
         name: data.name,
@@ -44,7 +44,7 @@ function createInMemoryOrgRepo(): IOrganizationProfileRepository {
     async updateByUserId(userId, data) {
       const existing = store.get(userId);
       if (!existing) return null;
-      const updated: OrganizationProfileRecord = {
+      const updated: OrganizationProfile = {
         ...existing,
         ...data,
         tags: data.tags !== undefined ? [...data.tags] : existing.tags,
@@ -273,5 +273,47 @@ describe('Organization Profile API', () => {
     };
     expect(invalidBody.success).toBe(false);
     expect(invalidBody.error.details.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('sanitizes unsafe HTML in about and rejects script-only about payloads', async () => {
+    const recruiter = makeUser();
+    const { baseUrl } = setupServer(recruiter);
+    const headers = {
+      Authorization: 'Bearer valid-token',
+      'Content-Type': 'application/json',
+    };
+
+    const scriptOnlyRes = await fetch(baseUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: 'Nexa Labs',
+        shortDescription: 'Building digital products',
+        about: '<script>alert("xss")</script>',
+        location: 'Kochi, India',
+        industry: 'Information Technology',
+      }),
+    });
+    expect(scriptOnlyRes.status).toBe(400);
+
+    const mixedRes = await fetch(baseUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        name: 'Nexa Labs',
+        shortDescription: 'Building digital products',
+        about:
+          '<h1>About</h1><p onclick="evil()">Safe <small class="ql-small-text">note</small></p><script>alert(1)</script><img src="x" onerror="evil()">',
+        location: 'Kochi, India',
+        industry: 'Information Technology',
+      }),
+    });
+    expect(mixedRes.status).toBe(201);
+    const mixedBody = (await mixedRes.json()) as {
+      data: { profile: { about: string } };
+    };
+    expect(mixedBody.data.profile.about).toBe(
+      '<h1>About</h1><p>Safe <small class="ql-small-text">note</small></p>',
+    );
   });
 });

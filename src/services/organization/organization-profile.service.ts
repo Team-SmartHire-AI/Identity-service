@@ -1,38 +1,20 @@
 import { RESPONSE_MESSAGES } from '../../constants/index.js';
-import type { OrganizationProfileRecord } from '../../db/schema/organization-profiles.schema.js';
 import type {
   CreateOrganizationProfileRequestDto,
   OrganizationProfileDto,
   UpdateOrganizationProfileRequestDto,
 } from '../../dtos/organization/organization-profile.dto.js';
 import { AppError } from '../../errors/app.error.js';
+import { OrganizationProfileMapper } from '../../mappers/organization-profile.mapper.js';
 import type { IOrganizationProfileRepository } from '../../repositories/interfaces/organization/organization-profile.repository.interface.js';
 import type { IOrganizationProfileService } from '../interfaces/organization/organization-profile.service.interface.js';
-
-function toOrganizationProfileDto(record: OrganizationProfileRecord): OrganizationProfileDto {
-  return {
-    id: record.id,
-    name: record.name,
-    shortDescription: record.shortDescription,
-    about: record.about,
-    location: record.location,
-    industry: record.industry,
-    employeeCount: record.employeeCount ?? null,
-    websiteUrl: record.websiteUrl ?? null,
-    tags: Array.isArray(record.tags) ? record.tags : [],
-    logoUrl: record.logoUrl ?? null,
-    bannerUrl: record.bannerUrl ?? null,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
-}
 
 export class OrganizationProfileService implements IOrganizationProfileService {
   constructor(private readonly organizationProfileRepository: IOrganizationProfileRepository) {}
 
   async getProfile(userId: string): Promise<OrganizationProfileDto | null> {
     const existing = await this.organizationProfileRepository.findByUserId(userId);
-    return existing ? toOrganizationProfileDto(existing) : null;
+    return existing ? OrganizationProfileMapper.toDto(existing) : null;
   }
 
   async createProfile(
@@ -58,7 +40,7 @@ export class OrganizationProfileService implements IOrganizationProfileService {
       bannerUrl: dto.bannerUrl ?? null,
     });
 
-    return toOrganizationProfileDto(created);
+    return OrganizationProfileMapper.toDto(created);
   }
 
   async updateProfile(
@@ -87,6 +69,6 @@ export class OrganizationProfileService implements IOrganizationProfileService {
       throw AppError.notFound(RESPONSE_MESSAGES.ORGANIZATION_PROFILE_NOT_FOUND);
     }
 
-    return toOrganizationProfileDto(updated);
+    return OrganizationProfileMapper.toDto(updated);
   }
 }

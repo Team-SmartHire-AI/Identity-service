@@ -1,5 +1,36 @@
+import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
 import { VALIDATION_MESSAGES } from '../../constants/index.js';
+
+const ALLOWED_ABOUT_TAGS = [
+  'p',
+  'br',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'strike',
+  'h1',
+  'h2',
+  'h3',
+  'ul',
+  'ol',
+  'li',
+  'small',
+  'span',
+];
+
+function sanitizeAboutHtml(html: string): string {
+  return sanitizeHtml(html, {
+    allowedTags: ALLOWED_ABOUT_TAGS,
+    allowedAttributes: {},
+    allowedClasses: {
+      small: ['ql-small-text'],
+    },
+  }).trim();
+}
 
 function isRichTextEmpty(html: string): boolean {
   const plainText = html
@@ -29,10 +60,10 @@ const requiredTrimmedString = (message: string, maxLength: number) =>
 
 const aboutHtmlSchema = z
   .string({ error: VALIDATION_MESSAGES.ORG_ABOUT_REQUIRED })
+  .transform((value) => sanitizeAboutHtml(value))
   .refine((value) => !isRichTextEmpty(value), {
     message: VALIDATION_MESSAGES.ORG_ABOUT_REQUIRED,
-  })
-  .transform((value) => value.trim());
+  });
 
 const optionalEmployeeCountSchema = z
   .union([z.number(), z.string(), z.null()])

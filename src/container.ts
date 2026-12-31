@@ -17,10 +17,8 @@ import { AdminProfileService } from './services/admin/admin-profile.service.js';
 import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface.js';
 import { OrganizationProfileService } from './services/organization/organization-profile.service.js';
 import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface.js';
-import {
-  RecruiterAuthorizationService,
-  type IRecruiterAuthorizationService,
-} from './services/recruiter-authorization.service.js';
+import { RecruiterAuthorizationService } from './services/recruiter-authorization.service.js';
+import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface.js';
 import { requireRecruiter } from './middlewares/require-recruiter.middleware.js';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
