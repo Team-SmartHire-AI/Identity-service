@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 export interface IAuthController {
+  me(req: Request, res: Response): Promise<void>;
   register(req: Request, res: Response): Promise<void>;
   registerRecruiter(req: Request, res: Response): Promise<void>;
   loginAdmin(req: Request, res: Response): Promise<void>;

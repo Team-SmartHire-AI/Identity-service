@@ -1,3 +1,4 @@
+import { createCurrentUserLookup } from './services/current-user.service.js';
 import { AdminLoginService, type IAdminLoginService } from './services/admin-login.service.js';
 import {
   AdminAuthorizationService,
@@ -170,7 +171,9 @@ export function createContainer(
       passwordHasher,
       authEventPublisher,
     );
-  const authController = overrides.authController ?? new AuthController(authService, adminLogin);
+  const currentUser = createCurrentUserLookup(tokenService, userRepository, adminAuthorization);
+  const authController =
+    overrides.authController ?? new AuthController(authService, adminLogin, currentUser);
   const adminProfileRepository =
     overrides.adminProfileRepository ?? new DrizzleAdminProfileRepository(db);
   const adminProfileService =

@@ -12,6 +12,8 @@ import type {
   RecruiterRegisterRequestDto,
   VerifyOtpRequestDto,
 } from '../dtos/auth.dto.js';
+import { AppError } from '../errors/app.error.js';
+import type { CurrentUserLookup } from '../services/current-user.service.js';
 import type { IAdminLoginService } from '../services/admin-login.service.js';
 import type { IAuthService } from '../services/interfaces/auth.service.interface.js';
 import type { IAuthController } from './interfaces/auth.controller.interface.js';
@@ -35,7 +37,16 @@ export class AuthController implements IAuthController {
   constructor(
     private readonly authService: IAuthService,
     private readonly adminLogin: IAdminLoginService,
+    private readonly currentUser: CurrentUserLookup,
   ) {}
+
+  public readonly me = async (req: Request, res: Response): Promise<void> => {
+    res.set('Cache-Control', 'no-store');
+    const bearer = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '');
+    if (!bearer) throw AppError.unauthorized(RESPONSE_MESSAGES.AUTHENTICATION_REQUIRED);
+    const user = await this.currentUser(bearer[1]);
+    sendSuccess(res, HTTP_STATUS.OK, 'Authenticated user retrieved successfully', user);
+  };
 
   public readonly register = async (req: Request, res: Response): Promise<void> => {
     const result = await this.authService.register(req.body as RegisterRequestDto);

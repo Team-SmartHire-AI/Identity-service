@@ -336,3 +336,50 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     expect(replayAfterLogoutRes.status()).toBe(HTTP_STATUS.UNAUTHORIZED);
   });
 });
+
+test('auth/me returns the current role and checks token version and account status', async ({
+  request,
+}) => {
+  const userRepository = new InMemoryUserRepository();
+  const user = await userRepository.createUser({
+    name: 'Recruiter',
+    email: 'recruiter@example.test',
+    password: 'unused-fixture',
+    role: 'RECRUITER',
+    status: 'ACTIVE',
+  });
+  const container = createContainer({ userRepository });
+  const server = await new Promise<Server>((resolve, reject) => {
+    const instance = createApp(container).listen(0, '127.0.0.1', () => resolve(instance));
+    instance.once('error', reject);
+  });
+  try {
+    const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/v1/auth/me';
+    const token = container.tokenService.signAccessToken(user.id, user.email, user.tokenVersion);
+    const headers = { authorization: 'Bearer ' + token };
+    expect((await request.get(url)).status()).toBe(401);
+    expect(
+      (await request.get(url, { headers: { authorization: 'Bearer invalid' } })).status(),
+    ).toBe(401);
+
+    const response = await request.get(url, { headers });
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    expect((await response.json()).data).toEqual({
+      id: user.id,
+      role: 'RECRUITER',
+      status: 'ACTIVE',
+    });
+
+    await userRepository.update(user.id, { role: 'CANDIDATE' });
+    expect((await (await request.get(url, { headers })).json()).data.role).toBe('CANDIDATE');
+    await userRepository.update(user.id, { status: 'SUSPENDED' });
+    expect((await request.get(url, { headers })).status()).toBe(403);
+    await userRepository.update(user.id, { status: 'ACTIVE', tokenVersion: user.tokenVersion + 1 });
+    expect((await request.get(url, { headers })).status()).toBe(401);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve())),
+    );
+  }
+});

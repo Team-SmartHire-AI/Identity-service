@@ -111,3 +111,7 @@ CI requires no production secrets or customer records. To reproduce this locally
 Docker Compose v2, use `GITHUB_ACTIONS=true npm test` in a clean checkout without a
 local .env. Ordinary local `npm test` uses the configured environment and requires
 DATABASE_URL and RABBITMQ_URL.
+
+### Current authenticated user
+
+`GET /api/v1/auth/me` accepts an Identity access token in the `Authorization: Bearer <access-token>` header. It returns the current `id`, `role`, and `status` in `data`. Invalid or stale credentials return `401`. Inactive accounts return `403`. Admin tokens must also pass the existing admin session check.

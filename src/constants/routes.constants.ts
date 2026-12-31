@@ -15,6 +15,7 @@ export const API_ROUTES = {
   AUTH_GITHUB: '/github',
   AUTH_GITHUB_CALLBACK: '/github/callback',
   AUTH_LOGIN: '/login',
+  AUTH_ME: '/me',
   AUTH_FORGOT_PASSWORD: '/forgot-password',
   AUTH_RESET_PASSWORD: '/reset-password',
   AUTH_REFRESH: '/refresh',

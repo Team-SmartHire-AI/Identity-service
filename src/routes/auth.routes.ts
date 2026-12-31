@@ -30,6 +30,8 @@ export function createAuthRouter(authController: IAuthController): Router {
 
   router.post(API_ROUTES.AUTH_LOGIN, validate({ body: loginBodySchema }), authController.login);
 
+  router.get(API_ROUTES.AUTH_ME, authController.me);
+
   router.post(API_ROUTES.AUTH_REFRESH, authController.refresh);
 
   router.post(API_ROUTES.AUTH_LOGOUT, validate({ body: logoutBodySchema }), authController.logout);
