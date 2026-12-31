@@ -1,3 +1,8 @@
+import { CandidateAccountController } from './controllers/candidate/candidate-account.controller.js';
+import { DrizzleCandidateAccountRepository } from './repositories/implementations/candidate/drizzle-candidate-account.repository.js';
+import type { ICandidateAccountRepository } from './repositories/interfaces/candidate/candidate-account.repository.interface.js';
+import { CandidateAccountService } from './services/candidate-account.service.js';
+import type { ICandidateAccountService } from './services/interfaces/candidate/candidate-account.service.interface.js';
 import { AdminLoginService, type IAdminLoginService } from './services/admin-login.service.js';
 import {
   AdminAuthorizationService,
@@ -62,6 +67,9 @@ import { RabbitMqAuthEventPublisher } from './services/rabbitmq-auth-event.publi
 import { HmacTokenService } from './services/token.service.js';
 
 export interface AppContainer {
+  candidateAccountRepository: ICandidateAccountRepository;
+  candidateAccountService: ICandidateAccountService;
+  candidateAccountController: Pick<CandidateAccountController, 'me'>;
   sessions: ILoginSessionService;
   adminLogin: IAdminLoginService;
   adminAuthorization: IAdminAuthorizationService;
@@ -178,7 +186,18 @@ export function createContainer(
   const adminProfileController =
     overrides.adminProfileController ?? new AdminProfileController(adminProfileService);
 
+  const candidateAccountRepository =
+    overrides.candidateAccountRepository ?? new DrizzleCandidateAccountRepository(db);
+  const candidateAccountService =
+    overrides.candidateAccountService ??
+    new CandidateAccountService(tokenService, candidateAccountRepository);
+  const candidateAccountController =
+    overrides.candidateAccountController ?? new CandidateAccountController(candidateAccountService);
+
   return {
+    candidateAccountRepository,
+    candidateAccountService,
+    candidateAccountController,
     sessions,
     adminLogin,
     adminAuthorization,

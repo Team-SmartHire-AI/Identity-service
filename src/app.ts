@@ -43,6 +43,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
     createApiRouter(
       container.authController,
       container.adminGuard,
+      container.candidateAccountController,
       container.googleController,
       container.githubController,
       container.adminProfileController,
