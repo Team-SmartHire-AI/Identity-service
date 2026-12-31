@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createApp } from '../../src/app.ts';
 import { API_ROUTES as routes } from '../../src/constants/index.ts';
 import { createContainer } from '../../src/container.ts';
+import type { OrganizationProfileRecord } from '../../src/db/schema/organization-profiles.schema.ts';
 import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.ts';
 import type { UserStatus } from '../../src/models/user.model.ts';
 import type {
@@ -22,7 +23,13 @@ function mapUserTab(status: UserStatus): Exclude<AdminCompanyTab, 'all'> {
 }
 
 class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
+  private readonly organizations = new Map<string, OrganizationProfileRecord>();
+
   constructor(private readonly users: InMemoryUserRepository) {}
+
+  public setOrganization(userId: string, organization: OrganizationProfileRecord): void {
+    this.organizations.set(userId, organization);
+  }
 
   public async findRecruitersPage(query: FindRecruitersPageQuery) {
     const all = (await this.users.findAll())
@@ -41,8 +48,11 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
     const filtered = all.filter((user) => {
       if (query.tab !== 'all' && mapUserTab(user.status) !== query.tab) return false;
       if (search) {
+        const org = this.organizations.get(user.id);
         return (
-          user.name.toLowerCase().includes(search) || user.email.toLowerCase().includes(search)
+          (org?.name.toLowerCase().includes(search) ?? false) ||
+          user.name.toLowerCase().includes(search) ||
+          user.email.toLowerCase().includes(search)
         );
       }
       return true;
@@ -56,7 +66,7 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
     return {
       rows: filtered.slice(start, start + query.limit).map((user) => ({
         user,
-        organization: null,
+        organization: this.organizations.get(user.id) ?? null,
       })),
       total,
       page,
@@ -68,7 +78,9 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
 
   public async findRecruiterById(companyId: string): Promise<RecruiterWithOrganization | null> {
     const found = await this.users.findById(companyId);
-    return found && found.role === 'RECRUITER' ? { user: found, organization: null } : null;
+    return found && found.role === 'RECRUITER'
+      ? { user: found, organization: this.organizations.get(found.id) ?? null }
+      : null;
   }
 
   public async updateRecruiterStatus(
@@ -80,14 +92,15 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
     if (!found || found.role !== 'RECRUITER') {
       return null;
     }
-    if (expectedCurrentStatus && found.status !== expectedCurrentStatus) {
+    const organization = this.organizations.get(found.id) ?? null;
+    if (expectedCurrentStatus && (found.status !== expectedCurrentStatus || !organization)) {
       return null;
     }
     const updated = await this.users.update(companyId, {
       status,
       updatedAt: new Date(),
     });
-    return updated ? { user: updated, organization: null } : null;
+    return updated ? { user: updated, organization } : null;
   }
 
   public async deleteRecruiterById(companyId: string): Promise<boolean> {
@@ -95,6 +108,7 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
     if (!found || found.role !== 'RECRUITER') {
       return false;
     }
+    this.organizations.delete(companyId);
     return this.users.delete(companyId);
   }
 }
@@ -103,11 +117,12 @@ test('admin companies API enforces admin access and supports list, detail, block
   request,
 }) => {
   const users = new InMemoryUserRepository();
+  const adminCompanyRepository = new InMemoryAdminCompanyRepository(users);
   const container = createContainer({
     userRepository: users,
     refreshTokenRepository: new InMemoryRefreshTokenRepository(users),
     otpRepository: new InMemoryOtpRepository(users),
-    adminCompanyRepository: new InMemoryAdminCompanyRepository(users),
+    adminCompanyRepository,
   });
 
   const admin = await provisionAdmin(container);
@@ -120,12 +135,29 @@ test('admin companies API enforces admin access and supports list, detail, block
     role: 'RECRUITER',
     status: 'UNVERIFIED',
   });
-  await users.createUser({
+  const nexa = await users.createUser({
     name: 'Nexa Labs',
     email: 'talent@nexalabs.com',
     password: hash,
     role: 'RECRUITER',
     status: 'ACTIVE',
+  });
+  const now = new Date();
+  adminCompanyRepository.setOrganization(nexa.id, {
+    id: '00000000-0000-4000-8000-000000000001',
+    userId: nexa.id,
+    name: 'Nexa Labs',
+    shortDescription: 'AI hiring platform',
+    about: 'AI hiring platform for modern teams.',
+    location: 'Bengaluru',
+    industry: 'Software',
+    employeeCount: 50,
+    websiteUrl: 'https://nexalabs.com',
+    tags: ['ai'],
+    logoUrl: null,
+    bannerUrl: null,
+    createdAt: now,
+    updatedAt: now,
   });
   await users.createUser({
     name: 'Suspended Org',
@@ -262,24 +294,38 @@ test('admin companies API enforces admin access and supports list, detail, block
       status: 'pending',
     });
 
-    const blockRes = await request.patch(`${companiesUrl}/${orbit.id}/status`, {
+    // Unverified recruiter without organization cannot be blocked or unblocked
+    const orbitBlockRes = await request.patch(`${companiesUrl}/${orbit.id}/status`, {
+      headers: authHeaders,
+      data: { blocked: true },
+    });
+    expect(orbitBlockRes.status()).toBe(409);
+
+    const orbitUnblockRes = await request.patch(`${companiesUrl}/${orbit.id}/status`, {
+      headers: authHeaders,
+      data: { blocked: false },
+    });
+    expect(orbitUnblockRes.status()).toBe(409);
+
+    // Active recruiter with verified organization can be blocked and unblocked
+    const blockRes = await request.patch(`${companiesUrl}/${nexa.id}/status`, {
       headers: authHeaders,
       data: { blocked: true },
     });
     expect(blockRes.status()).toBe(200);
     expect((await blockRes.json()).data.company).toMatchObject({
-      id: orbit.id,
+      id: nexa.id,
       accountStatus: 'SUSPENDED',
       status: 'rejected',
     });
 
-    const unblockRes = await request.patch(`${companiesUrl}/${orbit.id}/status`, {
+    const unblockRes = await request.patch(`${companiesUrl}/${nexa.id}/status`, {
       headers: authHeaders,
       data: { blocked: false },
     });
     expect(unblockRes.status()).toBe(200);
     expect((await unblockRes.json()).data.company).toMatchObject({
-      id: orbit.id,
+      id: nexa.id,
       accountStatus: 'ACTIVE',
       status: 'verified',
     });
