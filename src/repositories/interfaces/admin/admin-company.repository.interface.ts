@@ -32,6 +32,7 @@ export interface IAdminCompanyRepository {
   updateRecruiterStatus(
     companyId: string,
     status: UserStatus,
+    expectedCurrentStatus?: UserStatus,
   ): Promise<RecruiterWithOrganization | null>;
   deleteRecruiterById(companyId: string): Promise<boolean>;
 }

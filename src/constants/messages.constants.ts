@@ -16,6 +16,12 @@ export const RESPONSE_MESSAGES = {
   ADMIN_COMPANY_STATUS_UPDATED: 'Company status updated successfully',
   ADMIN_COMPANY_DELETED: 'Company deleted successfully',
   ADMIN_COMPANY_NOT_FOUND: 'Company not found',
+  ADMIN_COMPANY_BLOCK_REQUIRES_ACTIVE_VERIFIED:
+    'Only active recruiters with a verified organization can be blocked',
+  ADMIN_COMPANY_UNBLOCK_REQUIRES_SUSPENDED_VERIFIED:
+    'Only suspended recruiters with a verified organization can be unblocked',
+  ADMIN_COMPANY_STATUS_CONFLICT:
+    'Company status changed concurrently; please refresh and try again',
   ORGANIZATION_PROFILE_RETRIEVED: 'Organization profile retrieved successfully',
   ORGANIZATION_PROFILE_CREATED: 'Organization profile created successfully',
   ORGANIZATION_PROFILE_UPDATED: 'Organization profile updated successfully',

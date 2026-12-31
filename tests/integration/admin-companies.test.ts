@@ -74,9 +74,13 @@ class InMemoryAdminCompanyRepository implements IAdminCompanyRepository {
   public async updateRecruiterStatus(
     companyId: string,
     status: UserStatus,
+    expectedCurrentStatus?: UserStatus,
   ): Promise<RecruiterWithOrganization | null> {
     const found = await this.users.findById(companyId);
     if (!found || found.role !== 'RECRUITER') {
+      return null;
+    }
+    if (expectedCurrentStatus && found.status !== expectedCurrentStatus) {
       return null;
     }
     const updated = await this.users.update(companyId, {

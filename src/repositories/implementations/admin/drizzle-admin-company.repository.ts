@@ -143,11 +143,20 @@ export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
   public async updateRecruiterStatus(
     companyId: string,
     status: UserStatus,
+    expectedCurrentStatus?: UserStatus,
   ): Promise<RecruiterWithOrganization | null> {
+    const conditions: SQL[] = [eq(users.id, companyId), eq(users.role, 'RECRUITER')];
+    if (expectedCurrentStatus) {
+      conditions.push(eq(users.status, expectedCurrentStatus));
+      conditions.push(
+        sql`EXISTS (SELECT 1 FROM ${organizationProfiles} WHERE ${organizationProfiles.userId} = ${users.id})`,
+      );
+    }
+
     const [updatedUser] = await this.db
       .update(users)
       .set({ status })
-      .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
+      .where(and(...conditions))
       .returning();
 
     if (!updatedUser) {

@@ -101,10 +101,16 @@ function createFakeRepo(initial: RecruiterWithOrganization[]): IAdminCompanyRepo
     },
     findRecruiterById: async (id) =>
       rows.find((r) => r.user.id === id && r.user.role === 'RECRUITER') ?? null,
-    updateRecruiterStatus: async (id, status: UserStatus) => {
+    updateRecruiterStatus: async (id, status: UserStatus, expectedCurrentStatus?: UserStatus) => {
       const idx = rows.findIndex((r) => r.user.id === id && r.user.role === 'RECRUITER');
       if (idx === -1) return null;
       const current = rows[idx]!;
+      if (
+        expectedCurrentStatus &&
+        (current.user.status !== expectedCurrentStatus || current.organization === null)
+      ) {
+        return null;
+      }
       const updated: RecruiterWithOrganization = {
         user: { ...current.user, status },
         organization: current.organization,
@@ -256,5 +262,93 @@ describe('AdminCompanyService', () => {
       AppError,
     );
     await expect(service.deleteCompany('rec-1')).rejects.toBeInstanceOf(AppError);
+  });
+
+  it('allows blocking only ACTIVE recruiters with organizations and prevents unblocking from bypassing verification', async () => {
+    const service = new AdminCompanyService(
+      createFakeRepo([
+        {
+          user: makeRecruiter({
+            id: 'unverified-with-org',
+            status: 'UNVERIFIED',
+          }),
+          organization: makeOrganizationProfile({
+            id: 'org-u',
+            userId: 'unverified-with-org',
+          }),
+        },
+        {
+          user: makeRecruiter({
+            id: 'invited-with-org',
+            status: 'INVITED',
+          }),
+          organization: makeOrganizationProfile({
+            id: 'org-i',
+            userId: 'invited-with-org',
+          }),
+        },
+        {
+          user: makeRecruiter({
+            id: 'active-no-org',
+            status: 'ACTIVE',
+          }),
+          organization: null,
+        },
+        {
+          user: makeRecruiter({
+            id: 'suspended-no-org',
+            status: 'SUSPENDED',
+          }),
+          organization: null,
+        },
+        {
+          user: makeRecruiter({
+            id: 'active-with-org',
+            status: 'ACTIVE',
+          }),
+          organization: makeOrganizationProfile({
+            id: 'org-a',
+            userId: 'active-with-org',
+          }),
+        },
+      ]),
+    );
+
+    // Unverified or invited recruiters cannot be blocked or unblocked (no bypass of OTP verification)
+    await expect(
+      service.updateCompanyStatus('unverified-with-org', { blocked: true }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      service.updateCompanyStatus('unverified-with-org', { blocked: false }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      service.updateCompanyStatus('invited-with-org', { blocked: true }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      service.updateCompanyStatus('invited-with-org', { blocked: false }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    // Recruiters without an organization profile cannot be blocked or unblocked (no bypass of org verification)
+    await expect(
+      service.updateCompanyStatus('active-no-org', { blocked: true }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      service.updateCompanyStatus('suspended-no-org', { blocked: false }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    // Already-active recruiter cannot be unblocked again
+    await expect(
+      service.updateCompanyStatus('active-with-org', { blocked: false }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    // Active recruiter with verified organization can be blocked, then unblocked
+    const blocked = await service.updateCompanyStatus('active-with-org', { blocked: true });
+    expect(blocked.accountStatus).toBe('SUSPENDED');
+    await expect(
+      service.updateCompanyStatus('active-with-org', { blocked: true }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    const unblocked = await service.updateCompanyStatus('active-with-org', { blocked: false });
+    expect(unblocked.accountStatus).toBe('ACTIVE');
   });
 });

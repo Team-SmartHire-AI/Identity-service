@@ -114,10 +114,29 @@ export class AdminCompanyService implements IAdminCompanyService {
     companyId: string,
     input: UpdateAdminCompanyStatusDto,
   ): Promise<AdminCompanyDto> {
-    const nextStatus: UserStatus = input.blocked ? 'SUSPENDED' : 'ACTIVE';
-    const updated = await this.adminCompanyRepository.updateRecruiterStatus(companyId, nextStatus);
-    if (!updated) {
+    const existing = await this.adminCompanyRepository.findRecruiterById(companyId);
+    if (!existing) {
       throw AppError.notFound(RESPONSE_MESSAGES.ADMIN_COMPANY_NOT_FOUND);
+    }
+
+    const hasVerifiedOrganization = existing.organization !== null;
+    if (input.blocked) {
+      if (existing.user.status !== 'ACTIVE' || !hasVerifiedOrganization) {
+        throw AppError.conflict(RESPONSE_MESSAGES.ADMIN_COMPANY_BLOCK_REQUIRES_ACTIVE_VERIFIED);
+      }
+    } else if (existing.user.status !== 'SUSPENDED' || !hasVerifiedOrganization) {
+      throw AppError.conflict(RESPONSE_MESSAGES.ADMIN_COMPANY_UNBLOCK_REQUIRES_SUSPENDED_VERIFIED);
+    }
+
+    const expectedCurrentStatus: UserStatus = input.blocked ? 'ACTIVE' : 'SUSPENDED';
+    const nextStatus: UserStatus = input.blocked ? 'SUSPENDED' : 'ACTIVE';
+    const updated = await this.adminCompanyRepository.updateRecruiterStatus(
+      companyId,
+      nextStatus,
+      expectedCurrentStatus,
+    );
+    if (!updated) {
+      throw AppError.conflict(RESPONSE_MESSAGES.ADMIN_COMPANY_STATUS_CONFLICT);
     }
     return toAdminCompanyDto(updated);
   }
