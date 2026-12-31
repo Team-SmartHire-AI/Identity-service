@@ -26,7 +26,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
 
   app.use(requestLoggerMiddleware);
   app.use(
-    [API_ROUTES.AUTH_PREFIX, API_ROUTES.ADMIN_PREFIX].map(
+    [API_ROUTES.AUTH_PREFIX, API_ROUTES.ADMIN_PREFIX, API_ROUTES.ORGANIZATION_PREFIX].map(
       (prefix) => API_ROUTES.API_V1_PREFIX + prefix,
     ),
     checkAuthOrigin(env.corsOrigins),
@@ -47,6 +47,8 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.githubController,
       container.adminProfileController,
       container.adminCompanyController,
+      container.organizationProfileController,
+      container.recruiterGuard,
     ),
   );
 

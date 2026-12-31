@@ -1,7 +1,6 @@
-import { and, desc, eq, ilike, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../../db/index.js';
-import { organizations, users } from '../../../db/schema/index.js';
-import type { OrganizationDbRecord } from '../../../db/schema/organizations.schema.js';
+import { organizationProfiles, users } from '../../../db/schema/index.js';
 import type { AdminCompanyTab } from '../../../dtos/admin/admin-company.dto.js';
 import type { UserStatus } from '../../../models/user.model.js';
 import type {
@@ -11,20 +10,6 @@ import type {
   RecruiterWithOrganization,
 } from '../../interfaces/admin/admin-company.repository.interface.js';
 
-function mapUserStatusToOrgStatus(status: UserStatus): OrganizationDbRecord['status'] | null {
-  switch (status) {
-    case 'SUSPENDED':
-      return 'SUSPENDED';
-    case 'ACTIVE':
-      return 'VERIFIED';
-    case 'UNVERIFIED':
-    case 'INVITED':
-      return 'PENDING';
-    default:
-      return null;
-  }
-}
-
 function escapeLikePattern(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
 }
@@ -32,24 +17,11 @@ function escapeLikePattern(value: string): string {
 function buildTabCondition(tab: AdminCompanyTab): SQL | undefined {
   switch (tab) {
     case 'verified':
-      return or(
-        eq(organizations.status, 'VERIFIED'),
-        and(isNull(organizations.id), eq(users.status, 'ACTIVE')),
-      );
+      return eq(users.status, 'ACTIVE');
     case 'rejected':
-      return or(
-        eq(organizations.status, 'REJECTED'),
-        eq(organizations.status, 'SUSPENDED'),
-        and(isNull(organizations.id), eq(users.status, 'SUSPENDED')),
-      );
+      return eq(users.status, 'SUSPENDED');
     case 'pending':
-      return or(
-        eq(organizations.status, 'PENDING'),
-        and(
-          isNull(organizations.id),
-          or(eq(users.status, 'UNVERIFIED'), eq(users.status, 'INVITED')),
-        ),
-      );
+      return or(eq(users.status, 'UNVERIFIED'), eq(users.status, 'INVITED'));
     case 'all':
     default:
       return undefined;
@@ -63,11 +35,12 @@ function buildSearchCondition(search?: string): SQL | undefined {
   }
   const pattern = `%${escapeLikePattern(trimmed)}%`;
   return or(
-    ilike(organizations.name, pattern),
+    ilike(organizationProfiles.name, pattern),
     ilike(users.name, pattern),
-    ilike(organizations.contactEmail, pattern),
     ilike(users.email, pattern),
-    ilike(organizations.domain, pattern),
+    ilike(organizationProfiles.location, pattern),
+    ilike(organizationProfiles.industry, pattern),
+    ilike(organizationProfiles.websiteUrl, pattern),
   );
 }
 
@@ -95,13 +68,13 @@ export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
         rejected: sql<number>`count(*) filter (where ${rejectedExpr})::int`,
       })
       .from(users)
-      .leftJoin(organizations, eq(organizations.ownerId, users.id))
+      .leftJoin(organizationProfiles, eq(organizationProfiles.userId, users.id))
       .where(baseWhere);
 
     const [countRow] = await this.db
       .select({ total: sql<number>`count(*)::int` })
       .from(users)
-      .leftJoin(organizations, eq(organizations.ownerId, users.id))
+      .leftJoin(organizationProfiles, eq(organizationProfiles.userId, users.id))
       .where(filteredWhere);
 
     const total = countRow?.total ?? 0;
@@ -115,13 +88,13 @@ export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
         : await this.db
             .select({
               user: users,
-              organization: organizations,
+              organization: organizationProfiles,
             })
             .from(users)
-            .leftJoin(organizations, eq(organizations.ownerId, users.id))
+            .leftJoin(organizationProfiles, eq(organizationProfiles.userId, users.id))
             .where(filteredWhere)
             .orderBy(
-              desc(sql`COALESCE(${organizations.createdAt}, ${users.createdAt})`),
+              desc(sql`COALESCE(${organizationProfiles.createdAt}, ${users.createdAt})`),
               desc(users.id),
             )
             .limit(query.limit)
@@ -150,10 +123,10 @@ export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
     const [row] = await this.db
       .select({
         user: users,
-        organization: organizations,
+        organization: organizationProfiles,
       })
       .from(users)
-      .leftJoin(organizations, eq(organizations.ownerId, users.id))
+      .leftJoin(organizationProfiles, eq(organizationProfiles.userId, users.id))
       .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
       .limit(1);
 
@@ -171,56 +144,35 @@ export class DrizzleAdminCompanyRepository implements IAdminCompanyRepository {
     companyId: string,
     status: UserStatus,
   ): Promise<RecruiterWithOrganization | null> {
-    return this.db.transaction(async (tx) => {
-      const [updatedUser] = await tx
-        .update(users)
-        .set({ status })
-        .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
-        .returning();
+    const [updatedUser] = await this.db
+      .update(users)
+      .set({ status })
+      .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
+      .returning();
 
-      if (!updatedUser) {
-        return null;
-      }
+    if (!updatedUser) {
+      return null;
+    }
 
-      const orgStatus = mapUserStatusToOrgStatus(status);
-      const [updatedOrg] = orgStatus
-        ? await tx
-            .update(organizations)
-            .set({ status: orgStatus })
-            .where(eq(organizations.ownerId, companyId))
-            .returning()
-        : await tx
-            .select()
-            .from(organizations)
-            .where(eq(organizations.ownerId, companyId))
-            .limit(1);
+    const [organization] = await this.db
+      .select()
+      .from(organizationProfiles)
+      .where(eq(organizationProfiles.userId, companyId))
+      .limit(1);
 
-      return {
-        user: updatedUser,
-        organization: updatedOrg ?? null,
-      };
-    });
+    return {
+      user: updatedUser,
+      organization: organization ?? null,
+    };
   }
 
   public async deleteRecruiterById(companyId: string): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
-      const [existing] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
-        .limit(1);
+    // organization_profiles.user_id has ON DELETE CASCADE.
+    const deleted = await this.db
+      .delete(users)
+      .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
+      .returning({ id: users.id });
 
-      if (!existing) {
-        return false;
-      }
-
-      await tx.delete(organizations).where(eq(organizations.ownerId, companyId));
-      const deleted = await tx
-        .delete(users)
-        .where(and(eq(users.id, companyId), eq(users.role, 'RECRUITER')))
-        .returning({ id: users.id });
-
-      return deleted.length > 0;
-    });
+    return deleted.length > 0;
   }
 }

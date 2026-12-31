@@ -4,7 +4,6 @@ import type {
   AdminCompanyDto,
   AdminCompanyStatus,
   ListAdminCompaniesQueryDto,
-  OrganizationStatus,
   UpdateAdminCompanyStatusDto,
 } from '../../dtos/admin/admin-company.dto.js';
 import { AppError } from '../../errors/app.error.js';
@@ -31,18 +30,16 @@ function mapAccountStatusToCompanyStatus(accountStatus: UserStatus): AdminCompan
   }
 }
 
-function mapOrganizationStatusToCompanyStatus(
-  organizationStatus: OrganizationStatus,
-): AdminCompanyStatus {
-  switch (organizationStatus) {
-    case 'VERIFIED':
-      return 'verified';
-    case 'REJECTED':
+function mapAccountStatusToOrgStatus(accountStatus: UserStatus): string {
+  switch (accountStatus) {
+    case 'ACTIVE':
+      return 'VERIFIED';
     case 'SUSPENDED':
-      return 'rejected';
-    case 'PENDING':
+      return 'SUSPENDED';
+    case 'UNVERIFIED':
+    case 'INVITED':
     default:
-      return 'pending';
+      return 'PENDING';
   }
 }
 
@@ -52,27 +49,29 @@ function extractEmailDomain(email: string): string {
 }
 
 function toAdminCompanyDto({ user, organization }: RecruiterWithOrganization): AdminCompanyDto {
-  const email = organization?.contactEmail ?? user.email;
-  const domain = organization?.domain ?? extractEmailDomain(email);
-
   return {
     id: user.id,
     organizationId: organization?.id ?? null,
     name: organization?.name ?? user.name,
-    email,
-    domain,
-    website: organization?.website ?? null,
-    description: organization?.description ?? null,
+    email: user.email,
+    domain: extractEmailDomain(user.email),
+    website: organization?.websiteUrl ?? null,
+    description: organization?.about ?? organization?.shortDescription ?? null,
+    shortDescription: organization?.shortDescription ?? null,
+    location: organization?.location ?? null,
+    industry: organization?.industry ?? null,
+    employeeCount: organization?.employeeCount ?? null,
+    tags: organization?.tags ?? [],
+    logoUrl: organization?.logoUrl ?? null,
+    bannerUrl: organization?.bannerUrl ?? null,
     owner: {
       id: user.id,
       name: user.name,
       email: user.email,
     },
     accountStatus: user.status,
-    organizationStatus: organization?.status ?? null,
-    status: organization
-      ? mapOrganizationStatusToCompanyStatus(organization.status)
-      : mapAccountStatusToCompanyStatus(user.status),
+    organizationStatus: organization ? mapAccountStatusToOrgStatus(user.status) : null,
+    status: mapAccountStatusToCompanyStatus(user.status),
     createdAt: organization?.createdAt ?? user.createdAt,
     updatedAt: organization?.updatedAt ?? user.updatedAt,
   };

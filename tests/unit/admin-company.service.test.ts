@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OrganizationDbRecord } from '../../src/db/schema/organizations.schema.js';
+import type { OrganizationProfileRecord } from '../../src/db/schema/organization-profiles.schema.js';
 import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.js';
 import { AppError } from '../../src/errors/app.error.js';
 import type { User, UserStatus } from '../../src/models/user.model.js';
@@ -26,17 +26,23 @@ function makeRecruiter(overrides: Partial<User> = {}): User {
   };
 }
 
-function makeOrganization(overrides: Partial<OrganizationDbRecord> = {}): OrganizationDbRecord {
+function makeOrganizationProfile(
+  overrides: Partial<OrganizationProfileRecord> = {},
+): OrganizationProfileRecord {
   const now = new Date('2026-01-16T10:00:00.000Z');
   return {
     id: 'org-1',
+    userId: 'rec-1',
     name: 'Orbit Systems Inc.',
-    contactEmail: 'contact@orbit.com',
-    domain: 'orbit.com',
-    website: 'https://orbit.com',
-    description: 'Cloud infrastructure platform.',
-    ownerId: 'rec-1',
-    status: 'PENDING',
+    shortDescription: 'Cloud platform',
+    about: 'Cloud infrastructure platform.',
+    location: 'Bengaluru',
+    industry: 'Software',
+    employeeCount: 120,
+    websiteUrl: 'https://orbit.com',
+    tags: ['cloud', 'saas'],
+    logoUrl: null,
+    bannerUrl: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,
@@ -44,13 +50,6 @@ function makeOrganization(overrides: Partial<OrganizationDbRecord> = {}): Organi
 }
 
 function effectiveTab(row: RecruiterWithOrganization): Exclude<AdminCompanyTab, 'all'> {
-  if (row.organization) {
-    if (row.organization.status === 'VERIFIED') return 'verified';
-    if (row.organization.status === 'REJECTED' || row.organization.status === 'SUSPENDED') {
-      return 'rejected';
-    }
-    return 'pending';
-  }
   if (row.user.status === 'ACTIVE') return 'verified';
   if (row.user.status === 'SUSPENDED') return 'rejected';
   return 'pending';
@@ -73,14 +72,16 @@ function createFakeRepo(initial: RecruiterWithOrganization[]): IAdminCompanyRepo
         if (query.tab !== 'all' && effectiveTab(row) !== query.tab) return false;
         if (search) {
           const orgName = row.organization?.name.toLowerCase() ?? '';
-          const orgEmail = row.organization?.contactEmail.toLowerCase() ?? '';
-          const orgDomain = row.organization?.domain?.toLowerCase() ?? '';
+          const orgLocation = row.organization?.location.toLowerCase() ?? '';
+          const orgIndustry = row.organization?.industry.toLowerCase() ?? '';
+          const orgWebsite = row.organization?.websiteUrl?.toLowerCase() ?? '';
           return (
             orgName.includes(search) ||
             row.user.name.toLowerCase().includes(search) ||
-            orgEmail.includes(search) ||
             row.user.email.toLowerCase().includes(search) ||
-            orgDomain.includes(search)
+            orgLocation.includes(search) ||
+            orgIndustry.includes(search) ||
+            orgWebsite.includes(search)
           );
         }
         return true;
@@ -104,11 +105,9 @@ function createFakeRepo(initial: RecruiterWithOrganization[]): IAdminCompanyRepo
       const idx = rows.findIndex((r) => r.user.id === id && r.user.role === 'RECRUITER');
       if (idx === -1) return null;
       const current = rows[idx]!;
-      const orgStatus =
-        status === 'SUSPENDED' ? 'SUSPENDED' : status === 'ACTIVE' ? 'VERIFIED' : 'PENDING';
       const updated: RecruiterWithOrganization = {
         user: { ...current.user, status },
-        organization: current.organization ? { ...current.organization, status: orgStatus } : null,
+        organization: current.organization,
       };
       rows[idx] = updated;
       return updated;
@@ -122,19 +121,18 @@ function createFakeRepo(initial: RecruiterWithOrganization[]): IAdminCompanyRepo
 }
 
 describe('AdminCompanyService', () => {
-  it('supports server-side pagination, filtering, search, and organization fallback', async () => {
+  it('supports server-side pagination, filtering, search, and organization_profiles fallback', async () => {
     const recruiters: RecruiterWithOrganization[] = [
       {
         user: makeRecruiter({
           id: 'rec-1',
           name: 'Orbit Owner',
           email: 'owner@orbit.com',
-          status: 'ACTIVE',
+          status: 'UNVERIFIED',
         }),
-        organization: makeOrganization({
+        organization: makeOrganizationProfile({
           id: 'org-1',
-          ownerId: 'rec-1',
-          status: 'PENDING',
+          userId: 'rec-1',
         }),
       },
       {
@@ -178,16 +176,21 @@ describe('AdminCompanyService', () => {
       id: 'rec-1',
       organizationId: 'org-1',
       name: 'Orbit Systems Inc.',
-      email: 'contact@orbit.com',
+      email: 'owner@orbit.com',
       domain: 'orbit.com',
       website: 'https://orbit.com',
       description: 'Cloud infrastructure platform.',
+      shortDescription: 'Cloud platform',
+      location: 'Bengaluru',
+      industry: 'Software',
+      employeeCount: 120,
+      tags: ['cloud', 'saas'],
       owner: {
         id: 'rec-1',
         name: 'Orbit Owner',
         email: 'owner@orbit.com',
       },
-      accountStatus: 'ACTIVE',
+      accountStatus: 'UNVERIFIED',
       organizationStatus: 'PENDING',
       status: 'pending',
     });
@@ -206,7 +209,7 @@ describe('AdminCompanyService', () => {
 
     const pendingFiltered = await service.listCompanies({
       tab: 'pending',
-      search: 'orbit.com',
+      search: 'bengaluru',
     });
     expect(pendingFiltered.companies.map((c) => c.id)).toEqual(['rec-1']);
     expect(pendingFiltered.pagination.total).toBe(1);
@@ -222,10 +225,9 @@ describe('AdminCompanyService', () => {
             name: 'Orbit Systems',
             status: 'ACTIVE',
           }),
-          organization: makeOrganization({
+          organization: makeOrganizationProfile({
             id: 'org-1',
-            ownerId: 'rec-1',
-            status: 'VERIFIED',
+            userId: 'rec-1',
           }),
         },
       ]),

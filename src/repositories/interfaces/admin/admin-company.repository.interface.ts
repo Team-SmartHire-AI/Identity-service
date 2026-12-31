@@ -1,4 +1,4 @@
-import type { OrganizationDbRecord } from '../../../db/schema/organizations.schema.js';
+import type { OrganizationProfileRecord } from '../../../db/schema/organization-profiles.schema.js';
 import type {
   AdminCompanyStatsDto,
   AdminCompanyTab,
@@ -7,7 +7,7 @@ import type { User, UserStatus } from '../../../models/user.model.js';
 
 export interface RecruiterWithOrganization {
   user: User;
-  organization: OrganizationDbRecord | null;
+  organization: OrganizationProfileRecord | null;
 }
 
 export interface FindRecruitersPageQuery {

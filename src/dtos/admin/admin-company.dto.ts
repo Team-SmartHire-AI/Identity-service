@@ -1,7 +1,5 @@
-import type { OrganizationDbRecord } from '../../db/schema/organizations.schema.js';
 import type { UserStatus } from '../../models/user.model.js';
 
-export type OrganizationStatus = OrganizationDbRecord['status'];
 export type AdminCompanyStatus = 'pending' | 'flagged' | 'verified' | 'rejected';
 export type AdminCompanyTab = 'all' | 'pending' | 'verified' | 'rejected';
 
@@ -19,9 +17,16 @@ export interface AdminCompanyDto {
   domain: string;
   website: string | null;
   description: string | null;
+  shortDescription: string | null;
+  location: string | null;
+  industry: string | null;
+  employeeCount: number | null;
+  tags: string[];
+  logoUrl: string | null;
+  bannerUrl: string | null;
   owner: AdminCompanyOwnerDto;
   accountStatus: UserStatus;
-  organizationStatus: OrganizationStatus | null;
+  organizationStatus: string | null;
   status: AdminCompanyStatus;
   createdAt: Date;
   updatedAt: Date;

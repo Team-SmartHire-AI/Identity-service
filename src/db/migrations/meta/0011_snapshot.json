@@ -1,5 +1,5 @@
 {
-  "id": "be77e5f8-5bec-44e5-839e-5455af2b561f",
+  "id": "e68293bc-7cfc-45b1-9685-7bf0d8421ac1",
   "prevId": "82702ee5-887c-4c35-b78e-34cb6100d2c6",
   "version": "7",
   "dialect": "postgresql",
@@ -92,8 +92,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.organizations": {
-      "name": "organizations",
+    "public.organization_profiles": {
+      "name": "organization_profiles",
       "schema": "",
       "columns": {
         "id": {
@@ -103,49 +103,72 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "name": {
           "name": "name",
           "type": "varchar(255)",
           "primaryKey": false,
           "notNull": true
         },
-        "contact_email": {
-          "name": "contact_email",
+        "short_description": {
+          "name": "short_description",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "about": {
+          "name": "about",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
           "type": "varchar(255)",
           "primaryKey": false,
           "notNull": true
         },
-        "domain": {
-          "name": "domain",
+        "industry": {
+          "name": "industry",
           "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_count": {
+          "name": "employee_count",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
-        "website": {
-          "name": "website",
+        "website_url": {
+          "name": "website_url",
           "type": "varchar(500)",
           "primaryKey": false,
           "notNull": false
         },
-        "description": {
-          "name": "description",
-          "type": "text",
+        "tags": {
+          "name": "tags",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "logo_url": {
+          "name": "logo_url",
+          "type": "varchar(1024)",
           "primaryKey": false,
           "notNull": false
         },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
+        "banner_url": {
+          "name": "banner_url",
+          "type": "varchar(1024)",
           "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "organization_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'PENDING'"
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -162,81 +185,26 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "organizations_contact_email_unique": {
-          "name": "organizations_contact_email_unique",
-          "columns": [
-            {
-              "expression": "contact_email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organizations_owner_id_idx": {
-          "name": "organizations_owner_id_idx",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organizations_status_idx": {
-          "name": "organizations_status_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "organizations_created_at_idx": {
-          "name": "organizations_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "organizations_owner_id_users_id_fk": {
-          "name": "organizations_owner_id_users_id_fk",
-          "tableFrom": "organizations",
+        "organization_profiles_user_id_users_id_fk": {
+          "name": "organization_profiles_user_id_users_id_fk",
+          "tableFrom": "organization_profiles",
           "tableTo": "users",
-          "columnsFrom": ["owner_id"],
+          "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
-          "onDelete": "restrict",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "organization_profiles_user_id_unique": {
+          "name": "organization_profiles_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["user_id"]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -718,11 +686,6 @@
     }
   },
   "enums": {
-    "public.organization_status": {
-      "name": "organization_status",
-      "schema": "public",
-      "values": ["PENDING", "VERIFIED", "REJECTED", "SUSPENDED"]
-    },
     "public.otp_purpose": {
       "name": "otp_purpose",
       "schema": "public",

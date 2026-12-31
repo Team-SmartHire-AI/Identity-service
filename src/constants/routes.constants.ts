@@ -13,6 +13,8 @@ export const API_ROUTES = {
   ADMIN_COMPANIES: '/companies',
   ADMIN_COMPANY_BY_ID: '/companies/:companyId',
   ADMIN_COMPANY_STATUS: '/companies/:companyId/status',
+  ORGANIZATION_PREFIX: '/organization',
+  ORGANIZATION_PROFILE: '/profile',
   AUTH_GOOGLE: '/google',
   AUTH_GOOGLE_CALLBACK: '/google/callback',
   AUTH_GITHUB: '/github',
