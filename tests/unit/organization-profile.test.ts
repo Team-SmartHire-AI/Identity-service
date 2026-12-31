@@ -2,11 +2,13 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createContainer } from '../../src/container.js';
+import type { Database } from '../../src/db/index.js';
 import type {
   CreateOrganizationProfileInput,
   OrganizationProfile,
 } from '../../src/models/organization-profile.model.js';
 import type { UserRecord } from '../../src/db/schema/users.schema.js';
+import { DrizzleOrganizationProfileRepository } from '../../src/repositories/implementations/organization/drizzle-organization-profile.repository.js';
 import type { IOrganizationProfileRepository } from '../../src/repositories/interfaces/organization/organization-profile.repository.interface.js';
 import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.js';
 import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.js';
@@ -315,5 +317,81 @@ describe('Organization Profile API', () => {
     expect(mixedBody.data.profile.about).toBe(
       '<h1>About</h1><p>Safe <small class="ql-small-text">note</small></p>',
     );
+  });
+
+  it('maps database unique constraint violation (23505) to 409 Conflict during concurrent create', async () => {
+    const fakeDb = {
+      insert: () => ({
+        values: () => ({
+          returning: async () => {
+            const driverError = Object.assign(
+              new Error('duplicate key value violates unique constraint'),
+              { code: '23505' },
+            );
+            throw Object.assign(new Error('Failed query'), {
+              cause: driverError,
+            });
+          },
+        }),
+      }),
+    } as unknown as Database;
+
+    const drizzleRepo = new DrizzleOrganizationProfileRepository(fakeDb);
+    const input: CreateOrganizationProfileInput = {
+      userId: '11111111-1111-4111-8111-111111111111',
+      name: 'Nexa Labs',
+      shortDescription: 'Building digital products',
+      about: '<p>About</p>',
+      location: 'Kochi, India',
+      industry: 'Information Technology',
+    };
+
+    await expect(drizzleRepo.create(input)).rejects.toMatchObject({
+      statusCode: 409,
+    });
+
+    const recruiter = makeUser();
+    const { baseUrl } = setupServer(recruiter);
+    const headers = {
+      Authorization: 'Bearer valid-token',
+      'Content-Type': 'application/json',
+    };
+
+    const [firstRes, secondRes] = await Promise.all([
+      fetch(baseUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: 'Nexa Labs',
+          shortDescription: 'Building digital products',
+          about: '<p>About</p>',
+          location: 'Kochi, India',
+          industry: 'Information Technology',
+        }),
+      }),
+      fetch(baseUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: 'Nexa Labs',
+          shortDescription: 'Building digital products',
+          about: '<p>About</p>',
+          location: 'Kochi, India',
+          industry: 'Information Technology',
+        }),
+      }),
+    ]);
+
+    const statuses = [firstRes.status, secondRes.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    const maxEmployeeRes = await fetch(baseUrl, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        employeeCount: 10_000_001,
+      }),
+    });
+    expect(maxEmployeeRes.status).toBe(400);
   });
 });

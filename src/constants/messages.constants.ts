@@ -71,6 +71,7 @@ export const VALIDATION_MESSAGES = {
   ORG_LOCATION_REQUIRED: 'Location is required',
   ORG_INDUSTRY_REQUIRED: 'Industry is required',
   ORG_EMPLOYEE_COUNT_INVALID: 'Number of employees must be a positive integer',
+  ORG_EMPLOYEE_COUNT_MAX: 'Number of employees must not exceed 10,000,000',
   ORG_WEBSITE_INVALID: 'Website link must be a valid HTTP or HTTPS URL',
   ORG_TAG_INVALID: 'Tags cannot be empty or whitespace only',
   ORG_UPDATE_EMPTY: 'At least one field must be provided to update the profile',

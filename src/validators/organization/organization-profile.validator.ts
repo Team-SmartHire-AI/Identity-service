@@ -2,6 +2,8 @@ import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
 import { VALIDATION_MESSAGES } from '../../constants/index.js';
 
+export const MAX_ORGANIZATION_EMPLOYEE_COUNT = 10_000_000;
+
 const ALLOWED_ABOUT_TAGS = [
   'p',
   'br',
@@ -95,6 +97,13 @@ const optionalEmployeeCountSchema = z
         });
         return z.NEVER;
       }
+      if (parsed > MAX_ORGANIZATION_EMPLOYEE_COUNT) {
+        ctx.addIssue({
+          code: 'custom',
+          message: VALIDATION_MESSAGES.ORG_EMPLOYEE_COUNT_MAX,
+        });
+        return z.NEVER;
+      }
       return parsed;
     }
 
@@ -102,6 +111,14 @@ const optionalEmployeeCountSchema = z
       ctx.addIssue({
         code: 'custom',
         message: VALIDATION_MESSAGES.ORG_EMPLOYEE_COUNT_INVALID,
+      });
+      return z.NEVER;
+    }
+
+    if (value > MAX_ORGANIZATION_EMPLOYEE_COUNT) {
+      ctx.addIssue({
+        code: 'custom',
+        message: VALIDATION_MESSAGES.ORG_EMPLOYEE_COUNT_MAX,
       });
       return z.NEVER;
     }
