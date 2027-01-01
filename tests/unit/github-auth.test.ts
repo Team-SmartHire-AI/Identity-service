@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, vi } from 'vitest';
-import { parseEnv } from '../../src/config/env.js';
-import { AppError } from '../../src/errors/app.error.js';
-import type { User } from '../../src/models/user.model.js';
-import type { IGithubUserRepository } from '../../src/repositories/interfaces/github-user.repository.interface.js';
+import { parseEnv } from '../../src/config/env';
+import { AppError } from '../../src/errors/app.error';
+import type { User } from '../../src/models/user.model';
+import type { IGithubUserRepository } from '../../src/repositories/interfaces/github-user.repository.interface';
 import type {
   CreateOAuthStateInput,
   IOAuthStateRepository,
-} from '../../src/repositories/interfaces/oauth-state.repository.interface.js';
-import { GITHUB_FLOW_MS, GithubAuthService } from '../../src/services/github-auth.service.js';
-import { GithubProvider } from '../../src/services/github.provider.js';
+} from '../../src/repositories/interfaces/oauth-state.repository.interface';
+import { GITHUB_FLOW_MS, GithubAuthService } from '../../src/services/github-auth.service';
+import { GithubProvider } from '../../src/services/github.provider';
 import type {
   GithubIdentity,
   IGithubProvider,
-} from '../../src/services/interfaces/github-auth.interface.js';
-import type { IPasswordHasher } from '../../src/services/interfaces/password-hasher.interface.js';
-import type { ILoginSessionService } from '../../src/services/login-session.service.js';
-import { AuthMapper } from '../../src/mappers/auth.mapper.js';
+} from '../../src/services/interfaces/github-auth.interface';
+import type { IPasswordHasher } from '../../src/services/interfaces/password-hasher.interface';
+import type { ILoginSessionService } from '../../src/services/login-session.service';
+import { AuthMapper } from '../../src/mappers/auth.mapper';
 
 const githubConfig = {
   clientId: 'github-client-id',

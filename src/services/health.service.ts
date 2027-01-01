@@ -1,5 +1,5 @@
-import { HEALTH_STATUS_VALUES } from '../constants/index.js';
-import type { IHealthService } from './interfaces/health.service.interface.js';
+import { HEALTH_STATUS_VALUES } from '../constants/index';
+import type { IHealthService } from './interfaces/health.service.interface';
 
 export interface HealthStatus {
   service: string;

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import type { Database } from '../../../db/index.js';
-import { users } from '../../../db/schema/users.schema.js';
-import type { ICandidateAccountRepository } from '../../interfaces/candidate/candidate-account.repository.interface.js';
+import type { Database } from '../../../db/index';
+import { users } from '../../../db/schema/users.schema';
+import type { ICandidateAccountRepository } from '../../interfaces/candidate/candidate-account.repository.interface';
 
 export class DrizzleCandidateAccountRepository implements ICandidateAccountRepository {
   constructor(private readonly database: Database) {}

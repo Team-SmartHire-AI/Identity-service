@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { CandidateAccountController } from '../../controllers/candidate/candidate-account.controller.js';
+import type { CandidateAccountController } from '../../controllers/candidate/candidate-account.controller';
 
 export const CANDIDATE_ME = '/candidate/me';
 

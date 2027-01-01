@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HTTP_STATUS } from '../../src/constants/index.js';
-import type { Database } from '../../src/db/index.js';
-import { DrizzleUserRepository } from '../../src/repositories/implementations/drizzle-user.repository.js';
+import { HTTP_STATUS } from '../../src/constants/index';
+import type { Database } from '../../src/db/index';
+import { DrizzleUserRepository } from '../../src/repositories/implementations/drizzle-user.repository';
 
 describe('DrizzleUserRepository', () => {
   it('maps nested DrizzleQueryError cause code 23505 to 409 AppError.conflict', async () => {

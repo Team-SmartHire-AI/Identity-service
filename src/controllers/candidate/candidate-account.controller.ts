@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
-import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index.js';
-import { AppError } from '../../errors/app.error.js';
-import type { ICandidateAccountService } from '../../services/interfaces/candidate/candidate-account.service.interface.js';
-import { sendSuccess } from '../../utils/api-response.js';
+import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index';
+import { AppError } from '../../errors/app.error';
+import type { ICandidateAccountService } from '../../services/interfaces/candidate/candidate-account.service.interface';
+import { sendSuccess } from '../../utils/api-response';
 
 export class CandidateAccountController {
   constructor(private readonly accounts: ICandidateAccountService) {}

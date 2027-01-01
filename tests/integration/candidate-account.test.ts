@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test, expect } from '@playwright/test';
-import { createApp } from '../../src/app.js';
-import { API_ROUTES } from '../../src/constants/index.js';
-import { createContainer } from '../../src/container.js';
-import { CANDIDATE_ME } from '../../src/routes/candidate/candidate.routes.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+import { createApp } from '../../src/app';
+import { API_ROUTES } from '../../src/constants/index';
+import { createContainer } from '../../src/container';
+import { CANDIDATE_ME } from '../../src/routes/candidate/candidate.routes';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository';
 
 test('candidate account comes from the verified session and excludes private fields', async ({
   request,

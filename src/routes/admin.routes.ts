@@ -1,11 +1,11 @@
 import { rateLimit } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
-import { API_ROUTES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
-import type { IAuthController } from '../controllers/interfaces/auth.controller.interface.js';
-import { validate } from '../middlewares/validate.middleware.js';
-import { loginBodySchema } from '../validators/auth.validator.js';
-import { sendSuccess } from '../utils/api-response.js';
+import { API_ROUTES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index';
+import type { IAuthController } from '../controllers/interfaces/auth.controller.interface';
+import { validate } from '../middlewares/validate.middleware';
+import { loginBodySchema } from '../validators/auth.validator';
+import { sendSuccess } from '../utils/api-response';
 
 export const ADMIN_LOGIN_LIMITS = { windowMs: 15 * 60_000, ip: 30, account: 10 } as const;
 

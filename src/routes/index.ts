@@ -1,14 +1,18 @@
-import { createCandidateRouter } from './candidate/candidate.routes.js';
-import { createAdminRouter } from './admin.routes.js';
-import { createAdminProfileRouter } from './admin/admin-profile.routes.js';
+import { createCandidateRouter } from './candidate/candidate.routes';
+import { createAdminRouter } from './admin.routes';
+import { createAdminCompanyRouter } from './admin/admin-company.routes';
+import { createAdminProfileRouter } from './admin/admin-profile.routes';
+import { createOrganizationProfileRouter } from './organization/organization-profile.routes';
 import { Router, type RequestHandler } from 'express';
-import type { AppContainer } from '../container.js';
-import { API_ROUTES } from '../constants/index.js';
-import type { IAdminProfileController } from '../controllers/interfaces/admin/admin-profile.controller.interface.js';
-import type { IAuthController } from '../controllers/interfaces/auth.controller.interface.js';
-import { createAuthRouter } from './auth.routes.js';
-import { createGithubRouter } from './github.routes.js';
-import { createGoogleRouter } from './google.routes.js';
+import type { AppContainer } from '../container';
+import { API_ROUTES } from '../constants/index';
+import type { IAdminCompanyController } from '../controllers/interfaces/admin/admin-company.controller.interface';
+import type { IAdminProfileController } from '../controllers/interfaces/admin/admin-profile.controller.interface';
+import type { IAuthController } from '../controllers/interfaces/auth.controller.interface';
+import type { IOrganizationProfileController } from '../controllers/interfaces/organization/organization-profile.controller.interface';
+import { createAuthRouter } from './auth.routes';
+import { createGithubRouter } from './github.routes';
+import { createGoogleRouter } from './google.routes';
 
 export function createApiRouter(
   authController: IAuthController,
@@ -17,6 +21,9 @@ export function createApiRouter(
   google?: AppContainer['googleController'],
   github?: AppContainer['githubController'],
   adminProfileController?: IAdminProfileController,
+  adminCompanyController?: IAdminCompanyController,
+  organizationProfileController?: IOrganizationProfileController,
+  recruiterGuard?: RequestHandler,
 ): Router {
   const router = Router();
 
@@ -27,6 +34,18 @@ export function createApiRouter(
     router.use(
       API_ROUTES.ADMIN_PREFIX,
       createAdminProfileRouter(adminProfileController, adminGuard),
+    );
+  }
+  if (adminCompanyController) {
+    router.use(
+      API_ROUTES.ADMIN_PREFIX,
+      createAdminCompanyRouter(adminCompanyController, adminGuard),
+    );
+  }
+  if (organizationProfileController && recruiterGuard) {
+    router.use(
+      API_ROUTES.ORGANIZATION_PREFIX,
+      createOrganizationProfileRouter(organizationProfileController, recruiterGuard),
     );
   }
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));

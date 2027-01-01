@@ -1,15 +1,15 @@
-import { checkAuthOrigin } from './middlewares/auth-origin.middleware.js';
+import { checkAuthOrigin } from './middlewares/auth-origin.middleware';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { env } from './config/env.js';
-import { API_ROUTES, APP_LIMITS, HTTP_STATUS } from './constants/index.js';
-import { createContainer, type AppContainer } from './container.js';
-import { errorMiddleware } from './middlewares/error.middleware.js';
-import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
-import { requestLoggerMiddleware } from './middlewares/request-logger.middleware.js';
-import { createHealthRouter } from './routes/health.routes.js';
-import { createApiRouter } from './routes/index.js';
+import { env } from './config/env';
+import { API_ROUTES, APP_LIMITS, HTTP_STATUS } from './constants/index';
+import { createContainer, type AppContainer } from './container';
+import { errorMiddleware } from './middlewares/error.middleware';
+import { notFoundMiddleware } from './middlewares/not-found.middleware';
+import { requestLoggerMiddleware } from './middlewares/request-logger.middleware';
+import { createHealthRouter } from './routes/health.routes';
+import { createApiRouter } from './routes/index';
 
 export function createApp(container: AppContainer = createContainer()): Express {
   const app = express();
@@ -26,7 +26,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
 
   app.use(requestLoggerMiddleware);
   app.use(
-    [API_ROUTES.AUTH_PREFIX, API_ROUTES.ADMIN_PREFIX].map(
+    [API_ROUTES.AUTH_PREFIX, API_ROUTES.ADMIN_PREFIX, API_ROUTES.ORGANIZATION_PREFIX].map(
       (prefix) => API_ROUTES.API_V1_PREFIX + prefix,
     ),
     checkAuthOrigin(env.corsOrigins),
@@ -47,6 +47,9 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.googleController,
       container.githubController,
       container.adminProfileController,
+      container.adminCompanyController,
+      container.organizationProfileController,
+      container.recruiterGuard,
     ),
   );
 

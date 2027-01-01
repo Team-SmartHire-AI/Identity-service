@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
-import type { ICandidateAccountRepository } from '../repositories/interfaces/candidate/candidate-account.repository.interface.js';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import type { ICandidateAccountRepository } from '../repositories/interfaces/candidate/candidate-account.repository.interface';
 import type {
   CandidateSummary,
   ICandidateAccountService,
-} from './interfaces/candidate/candidate-account.service.interface.js';
-import type { ITokenService } from './interfaces/token.service.interface.js';
+} from './interfaces/candidate/candidate-account.service.interface';
+import type { ITokenService } from './interfaces/token.service.interface';
 
 export class CandidateAccountService implements ICandidateAccountService {
   constructor(

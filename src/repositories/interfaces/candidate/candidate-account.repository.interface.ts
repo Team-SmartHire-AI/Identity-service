@@ -1,4 +1,4 @@
-import type { User } from '../../../models/user.model.js';
+import type { User } from '../../../models/user.model';
 
 export type CandidateAccount = Pick<User, 'id' | 'name' | 'role' | 'status' | 'tokenVersion'>;
 

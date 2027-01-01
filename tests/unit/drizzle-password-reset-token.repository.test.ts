@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Database } from '../../src/db/index.js';
-import { passwordResetTokens, refreshTokens, users } from '../../src/db/schema/index.js';
-import { DrizzlePasswordResetTokenRepository } from '../../src/repositories/implementations/drizzle-password-reset-token.repository.js';
+import type { Database } from '../../src/db/index';
+import { passwordResetTokens, refreshTokens, users } from '../../src/db/schema/index';
+import { DrizzlePasswordResetTokenRepository } from '../../src/repositories/implementations/drizzle-password-reset-token.repository';
 
 describe('DrizzlePasswordResetTokenRepository', () => {
   it('locks user row, consumes reset token, updates password/tokenVersion, and revokes refresh tokens inside one DB transaction', async () => {

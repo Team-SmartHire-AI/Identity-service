@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { CandidateAccountService } from '../../src/services/candidate-account.service.js';
-import { HmacTokenService } from '../../src/services/token.service.js';
-import type { CandidateAccount } from '../../src/repositories/interfaces/candidate/candidate-account.repository.interface.js';
+import { CandidateAccountService } from '../../src/services/candidate-account.service';
+import { HmacTokenService } from '../../src/services/token.service';
+import type { CandidateAccount } from '../../src/repositories/interfaces/candidate/candidate-account.repository.interface';
 
 function setup() {
   const account: CandidateAccount = {
