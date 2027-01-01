@@ -6,19 +6,14 @@ import {
   request as playwrightRequest,
   test,
 } from '@playwright/test';
-import { createApp } from '../../src/app.ts';
-import { env } from '../../src/config/env.ts';
-import {
-  API_ROUTES,
-  ERROR_CODES,
-  HTTP_STATUS,
-  RESPONSE_MESSAGES,
-} from '../../src/constants/index.ts';
-import { createContainer } from '../../src/container.ts';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.ts';
-import { InMemoryPasswordResetTokenRepository } from '../repositories/in-memory-password-reset-token.repository.ts';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
+import { API_ROUTES, ERROR_CODES, HTTP_STATUS, RESPONSE_MESSAGES } from '../../src/constants/index';
+import { createContainer } from '../../src/container';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository';
+import { InMemoryPasswordResetTokenRepository } from '../repositories/in-memory-password-reset-token.repository';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository';
 
 const REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_REGISTER}`;
 const LOGIN_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_LOGIN}`;

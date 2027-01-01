@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { AppError } from '../../src/errors/app.error.ts';
-import type { User } from '../../src/models/user.model.ts';
-import type { IAdminProfileRepository } from '../../src/repositories/interfaces/admin/admin-profile.repository.interface.ts';
-import { AdminProfileService } from '../../src/services/admin/admin-profile.service.ts';
+import { AppError } from '../../src/errors/app.error';
+import type { User } from '../../src/models/user.model';
+import type { IAdminProfileRepository } from '../../src/repositories/interfaces/admin/admin-profile.repository.interface';
+import { AdminProfileService } from '../../src/services/admin/admin-profile.service';
 
 function makeAdmin(overrides: Partial<User> = {}): User {
   const now = new Date('2026-01-01T00:00:00.000Z');

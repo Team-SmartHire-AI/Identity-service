@@ -1,9 +1,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { describe, expect, it, vi } from 'vitest';
-import { parseEnv } from '../../src/config/env.ts';
-import { GoogleProvider } from '../../src/services/google.provider.ts';
-import { GOOGLE_FLOW_MS, GoogleAuthService } from '../../src/services/google-auth.service.ts';
+import { parseEnv } from '../../src/config/env';
+import { GoogleProvider } from '../../src/services/google.provider';
+import { GOOGLE_FLOW_MS, GoogleAuthService } from '../../src/services/google-auth.service';
 
 const config = {
   clientId: 'client',

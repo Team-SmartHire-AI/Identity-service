@@ -1,9 +1,9 @@
 import { and, desc, eq, gt, isNull, lt, lte, sql } from 'drizzle-orm';
-import type { Database } from '../../db/index.ts';
-import { emailOtps, users } from '../../db/schema/index.ts';
-import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model.ts';
-import type { User } from '../../models/user.model.ts';
-import type { IOtpRepository } from '../interfaces/otp.repository.interface.ts';
+import type { Database } from '../../db/index';
+import { emailOtps, users } from '../../db/schema/index';
+import type { CreateOtpInput, OtpPurpose, OtpRecord } from '../../models/otp.model';
+import type { User } from '../../models/user.model';
+import type { IOtpRepository } from '../interfaces/otp.repository.interface';
 
 export class DrizzleOtpRepository implements IOtpRepository {
   constructor(private readonly db: Database) {}

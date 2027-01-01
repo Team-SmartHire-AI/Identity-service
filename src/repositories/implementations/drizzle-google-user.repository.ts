@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import type { Database } from '../../db/index.ts';
-import { users } from '../../db/schema/index.ts';
-import type { GoogleIdentity } from '../../services/interfaces/google-auth.interface.ts';
-import type { IGoogleUserRepository } from '../interfaces/google-user.repository.interface.ts';
+import type { Database } from '../../db/index';
+import { users } from '../../db/schema/index';
+import type { GoogleIdentity } from '../../services/interfaces/google-auth.interface';
+import type { IGoogleUserRepository } from '../interfaces/google-user.repository.interface';
 
 export class DrizzleGoogleUserRepository implements IGoogleUserRepository {
   constructor(private readonly db: Database) {}

@@ -1,18 +1,18 @@
-import { RESPONSE_MESSAGES } from '../../constants/index.ts';
+import { RESPONSE_MESSAGES } from '../../constants/index';
 import type {
   AdminCompaniesListResponseDto,
   AdminCompanyDto,
   AdminCompanyStatus,
   ListAdminCompaniesQueryDto,
   UpdateAdminCompanyStatusDto,
-} from '../../dtos/admin/admin-company.dto.ts';
-import { AppError } from '../../errors/app.error.ts';
-import type { UserStatus } from '../../models/user.model.ts';
+} from '../../dtos/admin/admin-company.dto';
+import { AppError } from '../../errors/app.error';
+import type { UserStatus } from '../../models/user.model';
 import type {
   IAdminCompanyRepository,
   RecruiterWithOrganization,
-} from '../../repositories/interfaces/admin/admin-company.repository.interface.ts';
-import type { IAdminCompanyService } from '../interfaces/admin/admin-company.service.interface.ts';
+} from '../../repositories/interfaces/admin/admin-company.repository.interface';
+import type { IAdminCompanyService } from '../interfaces/admin/admin-company.service.interface';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;

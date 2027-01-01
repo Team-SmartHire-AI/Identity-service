@@ -1,10 +1,10 @@
 import { createServer, type Server } from 'node:http';
-import { createApp } from './app.ts';
-import { env } from './config/env.ts';
-import { logger } from './config/logger.ts';
-import { closePostgresPool } from './config/postgres.ts';
-import { closeRabbitMq, connectRabbitMq } from './config/rabbitmq.ts';
-import { APP_LIMITS, LOG_MESSAGES } from './constants/index.ts';
+import { createApp } from './app';
+import { env } from './config/env';
+import { logger } from './config/logger';
+import { closePostgresPool } from './config/postgres';
+import { closeRabbitMq, connectRabbitMq } from './config/rabbitmq';
+import { APP_LIMITS, LOG_MESSAGES } from './constants/index';
 
 const app = createApp();
 const server: Server = createServer(app);

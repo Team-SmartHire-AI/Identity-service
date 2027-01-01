@@ -1,18 +1,18 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/app.ts';
-import { createContainer } from '../../src/container.ts';
-import type { Database } from '../../src/db/index.ts';
+import { createApp } from '../../src/app';
+import { createContainer } from '../../src/container';
+import type { Database } from '../../src/db/index';
 import type {
   CreateOrganizationProfileInput,
   OrganizationProfile,
-} from '../../src/models/organization-profile.model.ts';
-import type { UserRecord } from '../../src/db/schema/users.schema.ts';
-import { DrizzleOrganizationProfileRepository } from '../../src/repositories/implementations/organization/drizzle-organization-profile.repository.ts';
-import type { IOrganizationProfileRepository } from '../../src/repositories/interfaces/organization/organization-profile.repository.interface.ts';
-import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface.ts';
-import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.ts';
-import type { ITokenService } from '../../src/services/interfaces/token.service.interface.ts';
+} from '../../src/models/organization-profile.model';
+import type { UserRecord } from '../../src/db/schema/users.schema';
+import { DrizzleOrganizationProfileRepository } from '../../src/repositories/implementations/organization/drizzle-organization-profile.repository';
+import type { IOrganizationProfileRepository } from '../../src/repositories/interfaces/organization/organization-profile.repository.interface';
+import type { IRefreshTokenRepository } from '../../src/repositories/interfaces/refresh-token.repository.interface';
+import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface';
+import type { ITokenService } from '../../src/services/interfaces/token.service.interface';
 
 function createInMemoryOrgRepo(): IOrganizationProfileRepository {
   const store = new Map<string, OrganizationProfile>();

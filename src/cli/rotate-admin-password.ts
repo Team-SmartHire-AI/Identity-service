@@ -2,10 +2,10 @@ import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import * as schema from '../db/schema/index.ts';
-import { DrizzleAdminPasswordRepository } from '../repositories/implementations/drizzle-admin-password.repository.ts';
-import { AdminPasswordService } from '../services/admin-password.service.ts';
-import { ScryptPasswordHasher } from '../services/password-hasher.service.ts';
+import * as schema from '../db/schema/index';
+import { DrizzleAdminPasswordRepository } from '../repositories/implementations/drizzle-admin-password.repository';
+import { AdminPasswordService } from '../services/admin-password.service';
+import { ScryptPasswordHasher } from '../services/password-hasher.service';
 
 async function rotate() {
   const connectionString = z

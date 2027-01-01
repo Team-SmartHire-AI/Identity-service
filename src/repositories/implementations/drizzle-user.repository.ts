@@ -1,10 +1,10 @@
 import { and, eq } from 'drizzle-orm';
-import { RESPONSE_MESSAGES } from '../../constants/index.ts';
-import type { Database } from '../../db/index.ts';
-import { users } from '../../db/schema/index.ts';
-import { AppError } from '../../errors/app.error.ts';
-import type { CreateUserInput, User } from '../../models/user.model.ts';
-import type { IUserRepository } from '../interfaces/user.repository.interface.ts';
+import { RESPONSE_MESSAGES } from '../../constants/index';
+import type { Database } from '../../db/index';
+import { users } from '../../db/schema/index';
+import { AppError } from '../../errors/app.error';
+import type { CreateUserInput, User } from '../../models/user.model';
+import type { IUserRepository } from '../interfaces/user.repository.interface';
 
 interface PostgresDriverError {
   code?: string;

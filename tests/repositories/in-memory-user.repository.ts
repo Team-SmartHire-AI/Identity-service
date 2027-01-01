@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { RESPONSE_MESSAGES } from '../../src/constants/index.ts';
-import { AppError } from '../../src/errors/app.error.ts';
-import type { CreateUserInput, User } from '../../src/models/user.model.ts';
-import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface.ts';
-import { BaseInMemoryRepository } from './base-in-memory.repository.ts';
+import { RESPONSE_MESSAGES } from '../../src/constants/index';
+import { AppError } from '../../src/errors/app.error';
+import type { CreateUserInput, User } from '../../src/models/user.model';
+import type { IUserRepository } from '../../src/repositories/interfaces/user.repository.interface';
+import { BaseInMemoryRepository } from './base-in-memory.repository';
 
 export class InMemoryUserRepository
   extends BaseInMemoryRepository<User, string>

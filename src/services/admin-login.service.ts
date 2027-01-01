@@ -1,9 +1,9 @@
-import { RESPONSE_MESSAGES } from '../constants/index.ts';
-import type { AuthLoginResult, LoginRequestDto } from '../dtos/auth.dto.ts';
-import { AppError } from '../errors/app.error.ts';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.ts';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.ts';
-import type { ILoginSessionService } from './login-session.service.ts';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import type { AuthLoginResult, LoginRequestDto } from '../dtos/auth.dto';
+import { AppError } from '../errors/app.error';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface';
+import type { ILoginSessionService } from './login-session.service';
 
 export interface IAdminLoginService {
   login(input: LoginRequestDto): Promise<AuthLoginResult>;

@@ -1,14 +1,14 @@
 import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
-import type { Database } from '../../../db/index.ts';
-import { organizationProfiles, users } from '../../../db/schema/index.ts';
-import type { AdminCompanyTab } from '../../../dtos/admin/admin-company.dto.ts';
-import type { UserStatus } from '../../../models/user.model.ts';
+import type { Database } from '../../../db/index';
+import { organizationProfiles, users } from '../../../db/schema/index';
+import type { AdminCompanyTab } from '../../../dtos/admin/admin-company.dto';
+import type { UserStatus } from '../../../models/user.model';
 import type {
   FindRecruitersPageQuery,
   IAdminCompanyRepository,
   RecruitersPageResult,
   RecruiterWithOrganization,
-} from '../../interfaces/admin/admin-company.repository.interface.ts';
+} from '../../interfaces/admin/admin-company.repository.interface';
 
 function escapeLikePattern(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');

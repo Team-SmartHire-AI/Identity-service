@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Database } from '../../src/db/index.ts';
-import { refreshTokens } from '../../src/db/schema/index.ts';
-import { DrizzleRefreshTokenRepository } from '../../src/repositories/implementations/drizzle-refresh-token.repository.ts';
+import type { Database } from '../../src/db/index';
+import { refreshTokens } from '../../src/db/schema/index';
+import { DrizzleRefreshTokenRepository } from '../../src/repositories/implementations/drizzle-refresh-token.repository';
 
 describe('DrizzleRefreshTokenRepository', () => {
   it('locks user row, checks tokenVersion, revokes current token, and creates replacement token in one DB transaction', async () => {

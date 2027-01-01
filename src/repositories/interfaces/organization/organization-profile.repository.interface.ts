@@ -2,7 +2,7 @@ import type {
   CreateOrganizationProfileInput,
   OrganizationProfile,
   UpdateOrganizationProfileInput,
-} from '../../../models/organization-profile.model.ts';
+} from '../../../models/organization-profile.model';
 
 export interface IOrganizationProfileRepository {
   findByUserId(userId: string): Promise<OrganizationProfile | null>;

@@ -1,10 +1,10 @@
 import { and, eq, gt, isNull, lte } from 'drizzle-orm';
-import type { Database } from '../../db/index.ts';
-import { oauthStates } from '../../db/schema/index.ts';
+import type { Database } from '../../db/index';
+import { oauthStates } from '../../db/schema/index';
 import type {
   CreateOAuthStateInput,
   IOAuthStateRepository,
-} from '../interfaces/oauth-state.repository.interface.ts';
+} from '../interfaces/oauth-state.repository.interface';
 
 export class DrizzleOAuthStateRepository implements IOAuthStateRepository {
   constructor(private readonly db: Database) {}

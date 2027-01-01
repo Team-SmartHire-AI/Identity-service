@@ -1,4 +1,4 @@
-import type { AuthLoginResult } from '../../dtos/auth.dto.ts';
+import type { AuthLoginResult } from '../../dtos/auth.dto';
 
 export interface GithubIdentity {
   githubId: string;

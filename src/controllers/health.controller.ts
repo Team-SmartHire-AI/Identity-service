@@ -4,10 +4,10 @@ import {
   HTTP_HEADERS,
   HTTP_STATUS,
   RESPONSE_MESSAGES,
-} from '../constants/index.ts';
-import type { IHealthService } from '../services/interfaces/health.service.interface.ts';
-import type { IHealthController } from './interfaces/health.controller.interface.ts';
-import { sendSuccess } from '../utils/api-response.ts';
+} from '../constants/index';
+import type { IHealthService } from '../services/interfaces/health.service.interface';
+import type { IHealthController } from './interfaces/health.controller.interface';
+import { sendSuccess } from '../utils/api-response';
 
 export class HealthController implements IHealthController {
   constructor(private readonly healthService: IHealthService) {}

@@ -1,7 +1,7 @@
 import type {
   AdminProfileDto,
   UpdateAdminProfileRequestDto,
-} from '../../../dtos/admin/admin-profile.dto.ts';
+} from '../../../dtos/admin/admin-profile.dto';
 
 export interface IAdminProfileService {
   getProfile(adminId: string): Promise<AdminProfileDto>;

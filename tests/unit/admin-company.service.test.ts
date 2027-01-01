@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { OrganizationProfileRecord } from '../../src/db/schema/organization-profiles.schema.ts';
-import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto.ts';
-import { AppError } from '../../src/errors/app.error.ts';
-import type { User, UserStatus } from '../../src/models/user.model.ts';
+import type { OrganizationProfileRecord } from '../../src/db/schema/organization-profiles.schema';
+import type { AdminCompanyTab } from '../../src/dtos/admin/admin-company.dto';
+import { AppError } from '../../src/errors/app.error';
+import type { User, UserStatus } from '../../src/models/user.model';
 import type {
   FindRecruitersPageQuery,
   IAdminCompanyRepository,
   RecruiterWithOrganization,
-} from '../../src/repositories/interfaces/admin/admin-company.repository.interface.ts';
-import { AdminCompanyService } from '../../src/services/admin/admin-company.service.ts';
+} from '../../src/repositories/interfaces/admin/admin-company.repository.interface';
+import { AdminCompanyService } from '../../src/services/admin/admin-company.service';
 
 function makeRecruiter(overrides: Partial<User> = {}): User {
   const now = new Date('2026-01-15T10:00:00.000Z');

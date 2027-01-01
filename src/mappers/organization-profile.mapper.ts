@@ -1,6 +1,6 @@
-import type { OrganizationProfileRecord } from '../db/schema/organization-profiles.schema.ts';
-import type { OrganizationProfileDto } from '../dtos/organization/organization-profile.dto.ts';
-import type { OrganizationProfile } from '../models/organization-profile.model.ts';
+import type { OrganizationProfileRecord } from '../db/schema/organization-profiles.schema';
+import type { OrganizationProfileDto } from '../dtos/organization/organization-profile.dto';
+import type { OrganizationProfile } from '../models/organization-profile.model';
 
 export class OrganizationProfileMapper {
   public static toDomain(record: OrganizationProfileRecord): OrganizationProfile {

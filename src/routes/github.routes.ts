@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { API_ROUTES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.ts';
-import type { AppContainer } from '../container.ts';
+import { API_ROUTES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index';
+import type { AppContainer } from '../container';
 
 export function createGithubRouter(github?: AppContainer['githubController']): Router {
   const router = Router();

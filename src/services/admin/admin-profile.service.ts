@@ -1,12 +1,12 @@
-import { RESPONSE_MESSAGES } from '../../constants/index.ts';
+import { RESPONSE_MESSAGES } from '../../constants/index';
 import type {
   AdminProfileDto,
   UpdateAdminProfileRequestDto,
-} from '../../dtos/admin/admin-profile.dto.ts';
-import { AppError } from '../../errors/app.error.ts';
-import type { User } from '../../models/user.model.ts';
-import type { IAdminProfileRepository } from '../../repositories/interfaces/admin/admin-profile.repository.interface.ts';
-import type { IAdminProfileService } from '../interfaces/admin/admin-profile.service.interface.ts';
+} from '../../dtos/admin/admin-profile.dto';
+import { AppError } from '../../errors/app.error';
+import type { User } from '../../models/user.model';
+import type { IAdminProfileRepository } from '../../repositories/interfaces/admin/admin-profile.repository.interface';
+import type { IAdminProfileService } from '../interfaces/admin/admin-profile.service.interface';
 
 function toAdminProfileDto(user: User): AdminProfileDto {
   return {

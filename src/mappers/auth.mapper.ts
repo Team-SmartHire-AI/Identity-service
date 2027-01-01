@@ -1,5 +1,5 @@
-import type { AuthUserDto } from '../dtos/auth.dto.ts';
-import type { User } from '../models/user.model.ts';
+import type { AuthUserDto } from '../dtos/auth.dto';
+import type { User } from '../models/user.model';
 
 export class AuthMapper {
   public static toUserDto(user: User): AuthUserDto {

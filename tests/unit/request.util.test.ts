@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractCookieValue, getSanitizedRequestPath } from '../../src/utils/request.util.ts';
+import { extractCookieValue, getSanitizedRequestPath } from '../../src/utils/request.util';
 
 describe('getSanitizedRequestPath', () => {
   it('strips query parameters from originalUrl', () => {

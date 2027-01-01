@@ -1,13 +1,13 @@
 import type { Request, Response } from 'express';
-import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index.ts';
+import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index';
 import type {
   CreateOrganizationProfileRequestDto,
   UpdateOrganizationProfileRequestDto,
-} from '../../dtos/organization/organization-profile.dto.ts';
-import type { IOrganizationProfileService } from '../../services/interfaces/organization/organization-profile.service.interface.ts';
-import { sendSuccess } from '../../utils/api-response.ts';
-import { getAuthenticatedUserId } from '../../utils/request.util.ts';
-import type { IOrganizationProfileController } from '../interfaces/organization/organization-profile.controller.interface.ts';
+} from '../../dtos/organization/organization-profile.dto';
+import type { IOrganizationProfileService } from '../../services/interfaces/organization/organization-profile.service.interface';
+import { sendSuccess } from '../../utils/api-response';
+import { getAuthenticatedUserId } from '../../utils/request.util';
+import type { IOrganizationProfileController } from '../interfaces/organization/organization-profile.controller.interface';
 
 export class OrganizationProfileController implements IOrganizationProfileController {
   constructor(private readonly organizationProfileService: IOrganizationProfileService) {}

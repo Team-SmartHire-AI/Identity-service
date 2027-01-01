@@ -1,4 +1,4 @@
-import { ERROR_CODES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.ts';
+import { ERROR_CODES, HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index';
 
 export class AppError extends Error {
   public readonly statusCode: number;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { GithubConfig } from '../config/env.ts';
-import type { GithubIdentity, IGithubProvider } from './interfaces/github-auth.interface.ts';
+import type { GithubConfig } from '../config/env';
+import type { GithubIdentity, IGithubProvider } from './interfaces/github-auth.interface';
 
 const GITHUB_AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
 const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';

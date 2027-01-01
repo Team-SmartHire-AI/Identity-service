@@ -1,6 +1,6 @@
-import { env } from '../config/env.ts';
-import { logger } from '../config/logger.ts';
-import { APP_LIMITS, LOG_MESSAGES, RESPONSE_MESSAGES } from '../constants/index.ts';
+import { env } from '../config/env';
+import { logger } from '../config/logger';
+import { APP_LIMITS, LOG_MESSAGES, RESPONSE_MESSAGES } from '../constants/index';
 import type {
   AuthLoginResult,
   ForgotPasswordRequestDto,
@@ -12,25 +12,25 @@ import type {
   ResetPasswordRequestDto,
   VerifyOtpRequestDto,
   VerifyOtpResponseDto,
-} from '../dtos/auth.dto.ts';
-import { AppError } from '../errors/app.error.ts';
-import { AuthMapper } from '../mappers/auth.mapper.ts';
-import type { OtpPurpose } from '../models/otp.model.ts';
-import type { User, UserRole } from '../models/user.model.ts';
-import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface.ts';
-import type { IPasswordResetTokenRepository } from '../repositories/interfaces/password-reset-token.repository.interface.ts';
-import type { ILoginSessionService } from './login-session.service.ts';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.ts';
+} from '../dtos/auth.dto';
+import { AppError } from '../errors/app.error';
+import { AuthMapper } from '../mappers/auth.mapper';
+import type { OtpPurpose } from '../models/otp.model';
+import type { User, UserRole } from '../models/user.model';
+import type { IOtpRepository } from '../repositories/interfaces/otp.repository.interface';
+import type { IPasswordResetTokenRepository } from '../repositories/interfaces/password-reset-token.repository.interface';
+import type { ILoginSessionService } from './login-session.service';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface';
 import {
   generateNumericOtp,
   generateResetToken,
   hashHmacSha256,
   hashOtp,
   verifyOtpHmac,
-} from '../utils/otp.util.ts';
-import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.interface.ts';
-import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface.ts';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.ts';
+} from '../utils/otp.util';
+import type { IAuthEventPublisher } from './interfaces/auth-event-publisher.interface';
+import type { IAuthService, LogoutParams } from './interfaces/auth.service.interface';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface';
 
 const TEST_MIN_RECOVERY_RESPONSE_MS = 20;
 

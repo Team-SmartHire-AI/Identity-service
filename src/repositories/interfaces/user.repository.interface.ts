@@ -1,5 +1,5 @@
-import type { CreateUserInput, User } from '../../models/user.model.ts';
-import type { IBaseRepository } from './base.repository.interface.ts';
+import type { CreateUserInput, User } from '../../models/user.model';
+import type { IBaseRepository } from './base.repository.interface';
 
 export interface IUserRepository extends IBaseRepository<User, string> {
   findByEmail(email: string): Promise<User | null>;

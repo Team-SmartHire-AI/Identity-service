@@ -1,5 +1,5 @@
-import type { AuthUserDto } from '../../dtos/auth.dto.ts';
-import type { OtpPurpose } from '../../models/otp.model.ts';
+import type { AuthUserDto } from '../../dtos/auth.dto';
+import type { OtpPurpose } from '../../models/otp.model';
 
 export interface OtpEmailNotificationPayload {
   userId: string;

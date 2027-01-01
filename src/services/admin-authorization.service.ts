@@ -1,11 +1,11 @@
-import type { AuthUserDto } from '../dtos/auth.dto.ts';
+import type { AuthUserDto } from '../dtos/auth.dto';
 import { z } from 'zod';
-import { RESPONSE_MESSAGES } from '../constants/index.ts';
-import { AppError } from '../errors/app.error.ts';
-import { AuthMapper } from '../mappers/auth.mapper.ts';
-import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface.ts';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.ts';
-import type { ITokenService } from '../services/interfaces/token.service.interface.ts';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import { AuthMapper } from '../mappers/auth.mapper';
+import type { IRefreshTokenRepository } from '../repositories/interfaces/refresh-token.repository.interface';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface';
+import type { ITokenService } from '../services/interfaces/token.service.interface';
 
 export interface IAdminAuthorizationService {
   authorize(token: string): Promise<AuthUserDto>;

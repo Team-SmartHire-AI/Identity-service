@@ -1,5 +1,5 @@
-import { adminCredentials } from './admin-provisioning.service.ts';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.ts';
+import { adminCredentials } from './admin-provisioning.service';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface';
 
 const credentials = adminCredentials.pick({ email: true, password: true });
 

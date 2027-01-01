@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HEALTH_STATUS_VALUES } from '../../src/constants/index.ts';
-import { HealthService } from '../../src/services/health.service.ts';
+import { HEALTH_STATUS_VALUES } from '../../src/constants/index';
+import { HealthService } from '../../src/services/health.service';
 
 describe('HealthService', () => {
   it('returns UP status, configured service name, valid ISO timestamp, and non-negative uptime', () => {

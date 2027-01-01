@@ -3,7 +3,7 @@ import type {
   AdminCompanyDto,
   ListAdminCompaniesQueryDto,
   UpdateAdminCompanyStatusDto,
-} from '../../../dtos/admin/admin-company.dto.ts';
+} from '../../../dtos/admin/admin-company.dto';
 
 export interface IAdminCompanyService {
   listCompanies(query?: ListAdminCompaniesQueryDto): Promise<AdminCompaniesListResponseDto>;

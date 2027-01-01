@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { ITokenService, TokenPayload } from './interfaces/token.service.interface.ts';
+import type { ITokenService, TokenPayload } from './interfaces/token.service.interface';
 
 export interface TokenServiceConfig {
   accessSecret: string;

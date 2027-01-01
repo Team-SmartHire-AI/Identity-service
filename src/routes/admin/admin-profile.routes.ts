@@ -1,8 +1,8 @@
 import { Router, type RequestHandler } from 'express';
-import { API_ROUTES } from '../../constants/index.ts';
-import type { IAdminProfileController } from '../../controllers/interfaces/admin/admin-profile.controller.interface.ts';
-import { validate } from '../../middlewares/validate.middleware.ts';
-import { updateAdminProfileBodySchema } from '../../validators/admin/admin-profile.validator.ts';
+import { API_ROUTES } from '../../constants/index';
+import type { IAdminProfileController } from '../../controllers/interfaces/admin/admin-profile.controller.interface';
+import { validate } from '../../middlewares/validate.middleware';
+import { updateAdminProfileBodySchema } from '../../validators/admin/admin-profile.validator';
 
 export function createAdminProfileRouter(
   adminProfileController: IAdminProfileController,

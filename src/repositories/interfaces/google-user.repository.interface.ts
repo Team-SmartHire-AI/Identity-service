@@ -1,5 +1,5 @@
-import type { User } from '../../models/user.model.ts';
-import type { GoogleIdentity } from '../../services/interfaces/google-auth.interface.ts';
+import type { User } from '../../models/user.model';
+import type { GoogleIdentity } from '../../services/interfaces/google-auth.interface';
 
 export interface IGoogleUserRepository {
   findBySubject(sub: string): Promise<User | null>;

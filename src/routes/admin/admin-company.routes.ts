@@ -1,12 +1,12 @@
 import { Router, type RequestHandler } from 'express';
-import { API_ROUTES } from '../../constants/index.ts';
-import type { IAdminCompanyController } from '../../controllers/interfaces/admin/admin-company.controller.interface.ts';
-import { validate } from '../../middlewares/validate.middleware.ts';
+import { API_ROUTES } from '../../constants/index';
+import type { IAdminCompanyController } from '../../controllers/interfaces/admin/admin-company.controller.interface';
+import { validate } from '../../middlewares/validate.middleware';
 import {
   adminCompanyIdParamsSchema,
   listAdminCompaniesQuerySchema,
   updateAdminCompanyStatusBodySchema,
-} from '../../validators/admin/admin-company.validator.ts';
+} from '../../validators/admin/admin-company.validator';
 
 export function createAdminCompanyRouter(
   adminCompanyController: IAdminCompanyController,

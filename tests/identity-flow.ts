@@ -1,14 +1,14 @@
-import { db as database } from '../src/db/index.ts';
-import { AdminPasswordService } from '../src/services/admin-password.service.ts';
-import { DrizzleAdminPasswordRepository } from '../src/repositories/implementations/drizzle-admin-password.repository.ts';
-import { provisionAdmin } from './admin-account.ts';
+import { db as database } from '../src/db/index';
+import { AdminPasswordService } from '../src/services/admin-password.service';
+import { DrizzleAdminPasswordRepository } from '../src/repositories/implementations/drizzle-admin-password.repository';
+import { provisionAdmin } from './admin-account';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { env } from '../src/config/env.ts';
-import { closePostgresPool } from '../src/config/postgres.ts';
-import { closeRabbitMq, getRabbitMqChannel } from '../src/config/rabbitmq.ts';
-import { createContainer } from '../src/container.ts';
-import { ROUTING_KEYS } from '../src/services/rabbitmq-auth-event.publisher.ts';
+import { env } from '../src/config/env';
+import { closePostgresPool } from '../src/config/postgres';
+import { closeRabbitMq, getRabbitMqChannel } from '../src/config/rabbitmq';
+import { createContainer } from '../src/container';
+import { ROUTING_KEYS } from '../src/services/rabbitmq-auth-event.publisher';
 
 const db = new URL(env.databaseUrl);
 const broker = new URL(env.rabbitmqUrl);

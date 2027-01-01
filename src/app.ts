@@ -1,15 +1,15 @@
-import { checkAuthOrigin } from './middlewares/auth-origin.middleware.ts';
+import { checkAuthOrigin } from './middlewares/auth-origin.middleware';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { env } from './config/env.ts';
-import { API_ROUTES, APP_LIMITS, HTTP_STATUS } from './constants/index.ts';
-import { createContainer, type AppContainer } from './container.ts';
-import { errorMiddleware } from './middlewares/error.middleware.ts';
-import { notFoundMiddleware } from './middlewares/not-found.middleware.ts';
-import { requestLoggerMiddleware } from './middlewares/request-logger.middleware.ts';
-import { createHealthRouter } from './routes/health.routes.ts';
-import { createApiRouter } from './routes/index.ts';
+import { env } from './config/env';
+import { API_ROUTES, APP_LIMITS, HTTP_STATUS } from './constants/index';
+import { createContainer, type AppContainer } from './container';
+import { errorMiddleware } from './middlewares/error.middleware';
+import { notFoundMiddleware } from './middlewares/not-found.middleware';
+import { requestLoggerMiddleware } from './middlewares/request-logger.middleware';
+import { createHealthRouter } from './routes/health.routes';
+import { createApiRouter } from './routes/index';
 
 export function createApp(container: AppContainer = createContainer()): Express {
   const app = express();

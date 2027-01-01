@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { AppContainer } from '../src/container.ts';
-import { AdminProvisioningService } from '../src/services/admin-provisioning.service.ts';
+import type { AppContainer } from '../src/container';
+import { AdminProvisioningService } from '../src/services/admin-provisioning.service';
 
 export async function provisionAdmin({
   userRepository,

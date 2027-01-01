@@ -9,7 +9,7 @@ import type {
   ResetPasswordRequestDto,
   VerifyOtpRequestDto,
   VerifyOtpResponseDto,
-} from '../../dtos/auth.dto.ts';
+} from '../../dtos/auth.dto';
 
 export interface LogoutParams {
   refreshToken: string | null;

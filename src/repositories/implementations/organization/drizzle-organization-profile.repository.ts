@@ -1,15 +1,15 @@
 import { eq } from 'drizzle-orm';
-import { RESPONSE_MESSAGES } from '../../../constants/index.ts';
-import type { Database } from '../../../db/index.ts';
-import { organizationProfiles } from '../../../db/schema/organization-profiles.schema.ts';
-import { AppError } from '../../../errors/app.error.ts';
-import { OrganizationProfileMapper } from '../../../mappers/organization-profile.mapper.ts';
+import { RESPONSE_MESSAGES } from '../../../constants/index';
+import type { Database } from '../../../db/index';
+import { organizationProfiles } from '../../../db/schema/organization-profiles.schema';
+import { AppError } from '../../../errors/app.error';
+import { OrganizationProfileMapper } from '../../../mappers/organization-profile.mapper';
 import type {
   CreateOrganizationProfileInput,
   OrganizationProfile,
   UpdateOrganizationProfileInput,
-} from '../../../models/organization-profile.model.ts';
-import type { IOrganizationProfileRepository } from '../../interfaces/organization/organization-profile.repository.interface.ts';
+} from '../../../models/organization-profile.model';
+import type { IOrganizationProfileRepository } from '../../interfaces/organization/organization-profile.repository.interface';
 
 interface PostgresDriverError {
   code?: string;

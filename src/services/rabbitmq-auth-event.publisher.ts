@@ -1,12 +1,12 @@
-import { env } from '../config/env.ts';
-import { publishRabbitMqEvent } from '../config/rabbitmq.ts';
-import type { AuthUserDto } from '../dtos/auth.dto.ts';
-import type { OtpPurpose } from '../models/otp.model.ts';
+import { env } from '../config/env';
+import { publishRabbitMqEvent } from '../config/rabbitmq';
+import type { AuthUserDto } from '../dtos/auth.dto';
+import type { OtpPurpose } from '../models/otp.model';
 import type {
   IAuthEventPublisher,
   OtpEmailNotificationPayload,
   PasswordResetNotificationPayload,
-} from './interfaces/auth-event-publisher.interface.ts';
+} from './interfaces/auth-event-publisher.interface';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
 const BASE_RETRY_DELAY_MS = 100;

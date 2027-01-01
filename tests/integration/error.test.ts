@@ -7,14 +7,9 @@ import {
   test,
 } from '@playwright/test';
 import express, { type Express } from 'express';
-import { createApp } from '../../src/app.ts';
-import {
-  API_ROUTES,
-  ERROR_CODES,
-  HTTP_STATUS,
-  RESPONSE_MESSAGES,
-} from '../../src/constants/index.ts';
-import { errorMiddleware } from '../../src/middlewares/error.middleware.ts';
+import { createApp } from '../../src/app';
+import { API_ROUTES, ERROR_CODES, HTTP_STATUS, RESPONSE_MESSAGES } from '../../src/constants/index';
+import { errorMiddleware } from '../../src/middlewares/error.middleware';
 
 const UNKNOWN_ROUTE_PATH = `${API_ROUTES.API_V1_PREFIX}/unknown-route`;
 

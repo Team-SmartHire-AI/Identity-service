@@ -1,16 +1,16 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
-import { logger } from '../config/logger.ts';
+import { logger } from '../config/logger';
 import {
   ERROR_CODES,
   HTTP_HEADERS,
   HTTP_STATUS,
   LOG_MESSAGES,
   RESPONSE_MESSAGES,
-} from '../constants/index.ts';
-import { AppError } from '../errors/app.error.ts';
-import { sendError } from '../utils/api-response.ts';
-import { getSanitizedRequestPath } from '../utils/request.util.ts';
+} from '../constants/index';
+import { AppError } from '../errors/app.error';
+import { sendError } from '../utils/api-response';
+import { getSanitizedRequestPath } from '../utils/request.util';
 
 interface BodyParserSyntaxError extends SyntaxError {
   status?: number;

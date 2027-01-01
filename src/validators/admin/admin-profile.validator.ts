@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VALIDATION_MESSAGES } from '../../constants/index.ts';
+import { VALIDATION_MESSAGES } from '../../constants/index';
 
 export const updateAdminProfileBodySchema = z
   .object({

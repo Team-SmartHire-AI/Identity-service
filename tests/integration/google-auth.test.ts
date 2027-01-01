@@ -1,12 +1,12 @@
-import { API_ROUTES as routes } from '../../src/constants/index.ts';
+import { API_ROUTES as routes } from '../../src/constants/index';
 import { once } from 'node:events';
 import { createHash, randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { createApp } from '../../src/app.ts';
-import { createContainer } from '../../src/container.ts';
-import { GoogleProvider } from '../../src/services/google.provider.ts';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
+import { createApp } from '../../src/app';
+import { createContainer } from '../../src/container';
+import { GoogleProvider } from '../../src/services/google.provider';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository';
 
 test('Google sign-in uses the existing refresh rotation and logout flow', async ({ request }) => {
   const prefix = routes.API_V1_PREFIX + routes.AUTH_PREFIX;

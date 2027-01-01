@@ -1,4 +1,4 @@
-import type { HealthStatus } from '../health.service.ts';
+import type { HealthStatus } from '../health.service';
 
 export interface IHealthService {
   getHealthStatus(): HealthStatus;

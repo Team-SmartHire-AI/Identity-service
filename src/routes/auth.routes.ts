@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { API_ROUTES } from '../constants/index.ts';
-import type { IAuthController } from '../controllers/interfaces/auth.controller.interface.ts';
-import { validate } from '../middlewares/validate.middleware.ts';
+import { API_ROUTES } from '../constants/index';
+import type { IAuthController } from '../controllers/interfaces/auth.controller.interface';
+import { validate } from '../middlewares/validate.middleware';
 import {
   forgotPasswordBodySchema,
   loginBodySchema,
@@ -11,7 +11,7 @@ import {
   resendOtpBodySchema,
   resetPasswordBodySchema,
   verifyOtpBodySchema,
-} from '../validators/auth.validator.ts';
+} from '../validators/auth.validator';
 
 export function createAuthRouter(authController: IAuthController): Router {
   const router = Router();

@@ -1,17 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { expect, test } from '@playwright/test';
-import { createApp } from '../../src/app.ts';
-import { API_ROUTES as routes } from '../../src/constants/index.ts';
-import { createContainer } from '../../src/container.ts';
-import type { User } from '../../src/models/user.model.ts';
-import type { IAdminProfileRepository } from '../../src/repositories/interfaces/admin/admin-profile.repository.interface.ts';
-import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface.ts';
-import { provisionAdmin } from '../admin-account.ts';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.ts';
-import { InMemoryPasswordResetTokenRepository } from '../repositories/in-memory-password-reset-token.repository.ts';
-import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.ts';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.ts';
+import { createApp } from '../../src/app';
+import { API_ROUTES as routes } from '../../src/constants/index';
+import { createContainer } from '../../src/container';
+import type { User } from '../../src/models/user.model';
+import type { IAdminProfileRepository } from '../../src/repositories/interfaces/admin/admin-profile.repository.interface';
+import type { IAuthEventPublisher } from '../../src/services/interfaces/auth-event-publisher.interface';
+import { provisionAdmin } from '../admin-account';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository';
+import { InMemoryPasswordResetTokenRepository } from '../repositories/in-memory-password-reset-token.repository';
+import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository';
 
 class InMemoryAdminProfileRepository implements IAdminProfileRepository {
   constructor(private readonly users: InMemoryUserRepository) {}

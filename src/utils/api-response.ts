@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import type { ApiErrorResponse, ApiSuccessResponse } from '../types/api-response.type.ts';
+import type { ApiErrorResponse, ApiSuccessResponse } from '../types/api-response.type';
 
 export function buildSuccessResponse<T>(message: string, data: T): ApiSuccessResponse<T> {
   return {

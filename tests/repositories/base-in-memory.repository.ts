@@ -1,4 +1,4 @@
-import type { IBaseRepository } from '../../src/repositories/interfaces/base.repository.interface.ts';
+import type { IBaseRepository } from '../../src/repositories/interfaces/base.repository.interface';
 
 export abstract class BaseInMemoryRepository<
   T extends { id: ID },

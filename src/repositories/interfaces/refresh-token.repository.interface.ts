@@ -1,8 +1,5 @@
-import type {
-  CreateRefreshTokenInput,
-  RefreshTokenRecord,
-} from '../../models/refresh-token.model.ts';
-import type { IBaseRepository } from './base.repository.interface.ts';
+import type { CreateRefreshTokenInput, RefreshTokenRecord } from '../../models/refresh-token.model';
+import type { IBaseRepository } from './base.repository.interface';
 
 export interface CreateLoginSessionInput {
   userId: string;

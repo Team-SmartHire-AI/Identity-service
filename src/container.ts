@@ -1,80 +1,77 @@
-import { AdminLoginService, type IAdminLoginService } from './services/admin-login.service.ts';
+import { AdminLoginService, type IAdminLoginService } from './services/admin-login.service';
 import {
   AdminAuthorizationService,
   type IAdminAuthorizationService,
-} from './services/admin-authorization.service.ts';
-import { GoogleAuthController } from './controllers/google-auth.controller.ts';
-import { GithubAuthController } from './controllers/github-auth.controller.ts';
-import { AdminCompanyController } from './controllers/admin/admin-company.controller.ts';
-import { AdminProfileController } from './controllers/admin/admin-profile.controller.ts';
-import type { IAdminCompanyController } from './controllers/interfaces/admin/admin-company.controller.interface.ts';
-import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface.ts';
-import { DrizzleAdminCompanyRepository } from './repositories/implementations/admin/drizzle-admin-company.repository.ts';
-import { OrganizationProfileController } from './controllers/organization/organization-profile.controller.ts';
-import type { IOrganizationProfileController } from './controllers/interfaces/organization/organization-profile.controller.interface.ts';
-import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository.ts';
-import type { IAdminCompanyRepository } from './repositories/interfaces/admin/admin-company.repository.interface.ts';
-import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface.ts';
-import { AdminCompanyService } from './services/admin/admin-company.service.ts';
-import { DrizzleOrganizationProfileRepository } from './repositories/implementations/organization/drizzle-organization-profile.repository.ts';
-import type { IOrganizationProfileRepository } from './repositories/interfaces/organization/organization-profile.repository.interface.ts';
-import { AdminProfileService } from './services/admin/admin-profile.service.ts';
-import type { IAdminCompanyService } from './services/interfaces/admin/admin-company.service.interface.ts';
-import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface.ts';
-import { OrganizationProfileService } from './services/organization/organization-profile.service.ts';
-import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface.ts';
-import { RecruiterAuthorizationService } from './services/recruiter-authorization.service.ts';
-import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface.ts';
-import { requireRecruiter } from './middlewares/require-recruiter.middleware.ts';
-import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.ts';
-import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.ts';
-import { DrizzleOAuthStateRepository } from './repositories/implementations/drizzle-oauth-state.repository.ts';
-import type { IGithubUserRepository } from './repositories/interfaces/github-user.repository.interface.ts';
-import type { IGoogleUserRepository } from './repositories/interfaces/google-user.repository.interface.ts';
-import type { IOAuthStateRepository } from './repositories/interfaces/oauth-state.repository.interface.ts';
-import { GithubProvider } from './services/github.provider.ts';
-import { GithubAuthService } from './services/github-auth.service.ts';
-import { GoogleProvider } from './services/google.provider.ts';
-import { GoogleAuthService } from './services/google-auth.service.ts';
+} from './services/admin-authorization.service';
+import { GoogleAuthController } from './controllers/google-auth.controller';
+import { GithubAuthController } from './controllers/github-auth.controller';
+import { AdminCompanyController } from './controllers/admin/admin-company.controller';
+import { AdminProfileController } from './controllers/admin/admin-profile.controller';
+import type { IAdminCompanyController } from './controllers/interfaces/admin/admin-company.controller.interface';
+import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface';
+import { DrizzleAdminCompanyRepository } from './repositories/implementations/admin/drizzle-admin-company.repository';
+import { OrganizationProfileController } from './controllers/organization/organization-profile.controller';
+import type { IOrganizationProfileController } from './controllers/interfaces/organization/organization-profile.controller.interface';
+import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository';
+import type { IAdminCompanyRepository } from './repositories/interfaces/admin/admin-company.repository.interface';
+import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface';
+import { AdminCompanyService } from './services/admin/admin-company.service';
+import { DrizzleOrganizationProfileRepository } from './repositories/implementations/organization/drizzle-organization-profile.repository';
+import type { IOrganizationProfileRepository } from './repositories/interfaces/organization/organization-profile.repository.interface';
+import { AdminProfileService } from './services/admin/admin-profile.service';
+import type { IAdminCompanyService } from './services/interfaces/admin/admin-company.service.interface';
+import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface';
+import { OrganizationProfileService } from './services/organization/organization-profile.service';
+import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface';
+import { RecruiterAuthorizationService } from './services/recruiter-authorization.service';
+import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface';
+import { requireRecruiter } from './middlewares/require-recruiter.middleware';
+import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository';
+import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository';
+import { DrizzleOAuthStateRepository } from './repositories/implementations/drizzle-oauth-state.repository';
+import type { IGithubUserRepository } from './repositories/interfaces/github-user.repository.interface';
+import type { IGoogleUserRepository } from './repositories/interfaces/google-user.repository.interface';
+import type { IOAuthStateRepository } from './repositories/interfaces/oauth-state.repository.interface';
+import { GithubProvider } from './services/github.provider';
+import { GithubAuthService } from './services/github-auth.service';
+import { GoogleProvider } from './services/google.provider';
+import { GoogleAuthService } from './services/google-auth.service';
 import type {
   IGithubAuthService,
   IGithubProvider,
-} from './services/interfaces/github-auth.interface.ts';
+} from './services/interfaces/github-auth.interface';
 import type {
   IGoogleAuthService,
   IGoogleProvider,
-} from './services/interfaces/google-auth.interface.ts';
-import {
-  LoginSessionService,
-  type ILoginSessionService,
-} from './services/login-session.service.ts';
+} from './services/interfaces/google-auth.interface';
+import { LoginSessionService, type ILoginSessionService } from './services/login-session.service';
 import type { RequestHandler } from 'express';
-import { requireAdmin } from './middlewares/require-admin.middleware.ts';
-import { env } from './config/env.ts';
-import { AuthController } from './controllers/auth.controller.ts';
-import { HealthController } from './controllers/health.controller.ts';
-import type { IAuthController } from './controllers/interfaces/auth.controller.interface.ts';
-import type { IHealthController } from './controllers/interfaces/health.controller.interface.ts';
-import { db } from './db/index.ts';
-import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository.ts';
-import { DrizzlePasswordResetTokenRepository } from './repositories/implementations/drizzle-password-reset-token.repository.ts';
-import { DrizzleRefreshTokenRepository } from './repositories/implementations/drizzle-refresh-token.repository.ts';
+import { requireAdmin } from './middlewares/require-admin.middleware';
+import { env } from './config/env';
+import { AuthController } from './controllers/auth.controller';
+import { HealthController } from './controllers/health.controller';
+import type { IAuthController } from './controllers/interfaces/auth.controller.interface';
+import type { IHealthController } from './controllers/interfaces/health.controller.interface';
+import { db } from './db/index';
+import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository';
+import { DrizzlePasswordResetTokenRepository } from './repositories/implementations/drizzle-password-reset-token.repository';
+import { DrizzleRefreshTokenRepository } from './repositories/implementations/drizzle-refresh-token.repository';
 
-import type { IPasswordResetTokenRepository } from './repositories/interfaces/password-reset-token.repository.interface.ts';
-import type { IRefreshTokenRepository } from './repositories/interfaces/refresh-token.repository.interface.ts';
-import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository.ts';
-import type { IOtpRepository } from './repositories/interfaces/otp.repository.interface.ts';
-import type { IUserRepository } from './repositories/interfaces/user.repository.interface.ts';
-import { AuthService } from './services/auth.service.ts';
-import { HealthService } from './services/health.service.ts';
-import type { IAuthEventPublisher } from './services/interfaces/auth-event-publisher.interface.ts';
-import type { IAuthService } from './services/interfaces/auth.service.interface.ts';
-import type { IHealthService } from './services/interfaces/health.service.interface.ts';
-import type { IPasswordHasher } from './services/interfaces/password-hasher.interface.ts';
-import type { ITokenService } from './services/interfaces/token.service.interface.ts';
-import { ScryptPasswordHasher } from './services/password-hasher.service.ts';
-import { RabbitMqAuthEventPublisher } from './services/rabbitmq-auth-event.publisher.ts';
-import { HmacTokenService } from './services/token.service.ts';
+import type { IPasswordResetTokenRepository } from './repositories/interfaces/password-reset-token.repository.interface';
+import type { IRefreshTokenRepository } from './repositories/interfaces/refresh-token.repository.interface';
+import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository';
+import type { IOtpRepository } from './repositories/interfaces/otp.repository.interface';
+import type { IUserRepository } from './repositories/interfaces/user.repository.interface';
+import { AuthService } from './services/auth.service';
+import { HealthService } from './services/health.service';
+import type { IAuthEventPublisher } from './services/interfaces/auth-event-publisher.interface';
+import type { IAuthService } from './services/interfaces/auth.service.interface';
+import type { IHealthService } from './services/interfaces/health.service.interface';
+import type { IPasswordHasher } from './services/interfaces/password-hasher.interface';
+import type { ITokenService } from './services/interfaces/token.service.interface';
+import { ScryptPasswordHasher } from './services/password-hasher.service';
+import { RabbitMqAuthEventPublisher } from './services/rabbitmq-auth-event.publisher';
+import { HmacTokenService } from './services/token.service';
 
 export interface AppContainer {
   sessions: ILoginSessionService;
