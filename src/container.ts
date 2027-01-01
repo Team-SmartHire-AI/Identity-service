@@ -7,18 +7,27 @@ import { GoogleAuthController } from './controllers/google-auth.controller.js';
 import { GithubAuthController } from './controllers/github-auth.controller.js';
 import { AdminProfileController } from './controllers/admin/admin-profile.controller.js';
 import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface.js';
+import { CandidateProfileController } from './controllers/candidate/candidate-profile.controller.js';
+import type { ICandidateProfileController } from './controllers/interfaces/candidate/candidate-profile.controller.interface.js';
 import { OrganizationProfileController } from './controllers/organization/organization-profile.controller.js';
 import type { IOrganizationProfileController } from './controllers/interfaces/organization/organization-profile.controller.interface.js';
 import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository.js';
 import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface.js';
+import { DrizzleCandidateProfileRepository } from './repositories/implementations/candidate/drizzle-candidate-profile.repository.js';
+import type { ICandidateProfileRepository } from './repositories/interfaces/candidate/candidate-profile.repository.interface.js';
 import { DrizzleOrganizationProfileRepository } from './repositories/implementations/organization/drizzle-organization-profile.repository.js';
 import type { IOrganizationProfileRepository } from './repositories/interfaces/organization/organization-profile.repository.interface.js';
 import { AdminProfileService } from './services/admin/admin-profile.service.js';
 import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface.js';
+import { CandidateProfileService } from './services/candidate/candidate-profile.service.js';
+import type { ICandidateProfileService } from './services/interfaces/candidate/candidate-profile.service.interface.js';
 import { OrganizationProfileService } from './services/organization/organization-profile.service.js';
 import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface.js';
+import { CandidateAuthorizationService } from './services/candidate-authorization.service.js';
+import type { ICandidateAuthorizationService } from './services/interfaces/candidate-authorization.service.interface.js';
 import { RecruiterAuthorizationService } from './services/recruiter-authorization.service.js';
 import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface.js';
+import { requireCandidate } from './middlewares/require-candidate.middleware.js';
 import { requireRecruiter } from './middlewares/require-recruiter.middleware.js';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository.js';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository.js';
@@ -83,6 +92,11 @@ export interface AppContainer {
   organizationProfileRepository: IOrganizationProfileRepository;
   organizationProfileService: IOrganizationProfileService;
   organizationProfileController: IOrganizationProfileController;
+  candidateAuthorization: ICandidateAuthorizationService;
+  candidateGuard: RequestHandler;
+  candidateProfileRepository: ICandidateProfileRepository;
+  candidateProfileService: ICandidateProfileService;
+  candidateProfileController: ICandidateProfileController;
   googleUserRepository: IGoogleUserRepository;
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
@@ -202,6 +216,15 @@ export function createContainer(
   const organizationProfileController =
     overrides.organizationProfileController ??
     new OrganizationProfileController(organizationProfileService);
+  const candidateAuthorization =
+    overrides.candidateAuthorization ??
+    new CandidateAuthorizationService(tokenService, userRepository, refreshTokenRepository);
+  const candidateProfileRepository =
+    overrides.candidateProfileRepository ?? new DrizzleCandidateProfileRepository(db);
+  const candidateProfileService =
+    overrides.candidateProfileService ?? new CandidateProfileService(candidateProfileRepository);
+  const candidateProfileController =
+    overrides.candidateProfileController ?? new CandidateProfileController(candidateProfileService);
 
   return {
     sessions,
@@ -216,6 +239,11 @@ export function createContainer(
     organizationProfileRepository,
     organizationProfileService,
     organizationProfileController,
+    candidateAuthorization,
+    candidateGuard: overrides.candidateGuard ?? requireCandidate(candidateAuthorization),
+    candidateProfileRepository,
+    candidateProfileService,
+    candidateProfileController,
     googleUserRepository,
     googleProvider,
     googleAuthService,

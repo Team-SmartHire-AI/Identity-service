@@ -106,6 +106,25 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     });
     expect(registerBody.data.user).not.toHaveProperty('password');
 
+    const unverifiedReregisterRes = await apiContext.post(REGISTER_PATH, {
+      data: {
+        fullName: 'Jane Candidate',
+        email: 'jane.candidate@example.com',
+        password: 'Password@1',
+      },
+    });
+    expect(unverifiedReregisterRes.status()).toBe(HTTP_STATUS.CREATED);
+
+    const unverifiedLoginRes = await apiContext.post(LOGIN_PATH, {
+      data: {
+        email: 'jane.candidate@example.com',
+        password: 'Password@1',
+      },
+    });
+    expect(unverifiedLoginRes.status()).toBe(HTTP_STATUS.FORBIDDEN);
+
+    await userRepository.markEmailVerified(registerBody.data.user['id'] as string);
+
     const duplicateRes = await apiContext.post(REGISTER_PATH, {
       data: {
         fullName: 'Jane Duplicate',
@@ -121,16 +140,6 @@ test.describe('Authentication API (/api/v1/auth)', () => {
     expect(duplicateRes.status()).toBe(HTTP_STATUS.CONFLICT);
     expect(duplicateBody.success).toBe(false);
     expect(duplicateBody.error.code).toBe(ERROR_CODES.CONFLICT);
-
-    const unverifiedLoginRes = await apiContext.post(LOGIN_PATH, {
-      data: {
-        email: 'jane.candidate@example.com',
-        password: 'Password@1',
-      },
-    });
-    expect(unverifiedLoginRes.status()).toBe(HTTP_STATUS.FORBIDDEN);
-
-    await userRepository.markEmailVerified(registerBody.data.user['id'] as string);
 
     const loginRes = await apiContext.post(LOGIN_PATH, {
       data: {

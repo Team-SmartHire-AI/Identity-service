@@ -190,13 +190,14 @@ describe('AuthService', () => {
   });
 
   it('rejects duplicate email registration with 409 CONFLICT', async () => {
-    const { authService } = createTestAuthService();
+    const { authService, userRepository } = createTestAuthService();
 
-    await authService.register({
+    const registered = await authService.register({
       fullName: 'Jane Doe',
       email: 'jane@example.com',
       password: 'Password1',
     });
+    await userRepository.markEmailVerified(registered.user.id);
 
     await expect(
       authService.register({
@@ -207,6 +208,53 @@ describe('AuthService', () => {
     ).rejects.toMatchObject({
       statusCode: HTTP_STATUS.CONFLICT,
     });
+  });
+
+  it('allows re-registration for UNVERIFIED accounts, updates details, and issues a new OTP', async () => {
+    const { authService, publishOtpEmailRequested } = createTestAuthService();
+
+    await authService.register({
+      fullName: 'Jane Old',
+      email: 'jane@example.com',
+      password: 'OldPassword1',
+    });
+    const firstOtp = (publishOtpEmailRequested.mock.calls.at(-1)?.[0] as { otp?: string })?.otp;
+    expect(firstOtp).toBeDefined();
+
+    const reregistered = await authService.register({
+      fullName: 'Jane Updated',
+      email: 'JANE@example.com',
+      password: 'NewPassword1',
+    });
+
+    expect(reregistered.user.name).toBe('Jane Updated');
+    expect(reregistered.user.status).toBe('UNVERIFIED');
+
+    const latestOtp = (publishOtpEmailRequested.mock.calls.at(-1)?.[0] as { otp?: string })?.otp;
+    expect(latestOtp).toBeDefined();
+
+    await expect(
+      authService.verifyOtp({
+        email: 'jane@example.com',
+        otp: firstOtp!,
+        purpose: 'EMAIL_VERIFICATION',
+      }),
+    ).rejects.toMatchObject({
+      statusCode: HTTP_STATUS.BAD_REQUEST,
+    });
+
+    const verified = await authService.verifyOtp({
+      email: 'jane@example.com',
+      otp: latestOtp!,
+      purpose: 'EMAIL_VERIFICATION',
+    });
+    expect(verified.user.status).toBe('ACTIVE');
+
+    const loginResult = await authService.login({
+      email: 'jane@example.com',
+      password: 'NewPassword1',
+    });
+    expect(loginResult.response.user.name).toBe('Jane Updated');
   });
 
   it('rejects UNVERIFIED accounts on login with 403 FORBIDDEN and allows login after verification', async () => {
@@ -682,13 +730,14 @@ describe('AuthService', () => {
   });
 
   it('rejects duplicate recruiter email with 409 CONFLICT', async () => {
-    const { authService } = createTestAuthService();
+    const { authService, userRepository } = createTestAuthService();
 
-    await authService.registerRecruiter({
+    const registered = await authService.registerRecruiter({
       companyName: 'Acme Corp',
       email: 'hr@acmecorp.com',
       password: 'Password@123',
     });
+    await userRepository.markEmailVerified(registered.user.id);
 
     await expect(
       authService.registerRecruiter({

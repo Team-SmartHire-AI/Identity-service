@@ -83,6 +83,22 @@ export class DrizzleUserRepository implements IUserRepository {
     return updated ?? null;
   }
 
+  public async updateUnverifiedRegistration(
+    userId: string,
+    data: { name: string; password: string; role: User['role'] },
+  ): Promise<User | null> {
+    const [updated] = await this.db
+      .update(users)
+      .set({
+        name: data.name,
+        password: data.password,
+        role: data.role,
+      })
+      .where(and(eq(users.id, userId), eq(users.status, 'UNVERIFIED')))
+      .returning();
+    return updated ?? null;
+  }
+
   public async markEmailVerified(id: string): Promise<User | null> {
     const [updated] = await this.db
       .update(users)

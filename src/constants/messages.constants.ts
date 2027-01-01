@@ -8,6 +8,8 @@ export const RESPONSE_MESSAGES = {
   ADMIN_REQUIRED: 'Active administrator access required',
   RECRUITER_REQUIRED: 'Active recruiter access required',
   RECRUITER_SESSION_REQUIRED: 'Recruiter session required',
+  CANDIDATE_REQUIRED: 'Active candidate access required',
+  CANDIDATE_SESSION_REQUIRED: 'Candidate session required',
   ADMIN_ME: 'Admin profile retrieved successfully',
   ADMIN_PROFILE_RETRIEVED: 'Admin profile retrieved successfully',
   ADMIN_PROFILE_UPDATED: 'Admin profile updated successfully',
@@ -16,6 +18,11 @@ export const RESPONSE_MESSAGES = {
   ORGANIZATION_PROFILE_UPDATED: 'Organization profile updated successfully',
   ORGANIZATION_PROFILE_NOT_FOUND: 'Organization profile not found',
   ORGANIZATION_PROFILE_ALREADY_EXISTS: 'Organization profile already exists',
+  CANDIDATE_PROFILE_RETRIEVED: 'Candidate profile retrieved successfully',
+  CANDIDATE_PROFILE_CREATED: 'Candidate profile created successfully',
+  CANDIDATE_PROFILE_UPDATED: 'Candidate profile updated successfully',
+  CANDIDATE_PROFILE_NOT_FOUND: 'Candidate profile not found',
+  CANDIDATE_PROFILE_ALREADY_EXISTS: 'Candidate profile already exists',
   LOGIN_SUCCESS: 'Signed in successfully',
   REFRESH_SUCCESS: 'Access token refreshed successfully',
   LOGOUT_SUCCESS: 'Logged out successfully',
@@ -75,6 +82,11 @@ export const VALIDATION_MESSAGES = {
   ORG_WEBSITE_INVALID: 'Website link must be a valid HTTP or HTTPS URL',
   ORG_TAG_INVALID: 'Tags cannot be empty or whitespace only',
   ORG_UPDATE_EMPTY: 'At least one field must be provided to update the profile',
+  CANDIDATE_NAME_INVALID: 'Name cannot be empty or whitespace only',
+  CANDIDATE_PHONE_INVALID: 'Phone number must contain numbers only',
+  CANDIDATE_DOB_INVALID: 'Date of birth must be a valid past date (YYYY-MM-DD)',
+  CANDIDATE_URL_INVALID: 'URL must be a valid HTTP or HTTPS address',
+  CANDIDATE_UPDATE_EMPTY: 'At least one field must be provided to update the profile',
 } as const;
 
 export const LOG_MESSAGES = {

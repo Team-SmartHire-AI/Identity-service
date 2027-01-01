@@ -1,3 +1,4 @@
+export * from './candidate-profiles.schema.js';
 export * from './oauth-states.schema.js';
 export * from './organization-profiles.schema.js';
 export * from './otps.schema.js';
