@@ -78,6 +78,20 @@
       "when": 1798453088187,
       "tag": "0010_invalidate_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798613908349,
+      "tag": "0011_curious_vengeance",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798713604371,
+      "tag": "0012_bent_lady_deathstrike",
+      "breakpoints": true
     }
   ]
 }

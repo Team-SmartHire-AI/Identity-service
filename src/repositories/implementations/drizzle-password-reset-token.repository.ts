@@ -1,16 +1,16 @@
 import { and, desc, eq, gt, isNull, lte, sql } from 'drizzle-orm';
-import { RESPONSE_MESSAGES } from '../../constants/index.js';
-import type { Database } from '../../db/index.js';
-import { passwordResetTokens, refreshTokens, users } from '../../db/schema/index.js';
-import { AppError } from '../../errors/app.error.js';
+import { RESPONSE_MESSAGES } from '../../constants/index';
+import type { Database } from '../../db/index';
+import { passwordResetTokens, refreshTokens, users } from '../../db/schema/index';
+import { AppError } from '../../errors/app.error';
 import type {
   CreatePasswordResetTokenInput,
   PasswordResetTokenRecord,
-} from '../../models/password-reset-token.model.js';
+} from '../../models/password-reset-token.model';
 import type {
   ConsumeAndResetPasswordInput,
   IPasswordResetTokenRepository,
-} from '../interfaces/password-reset-token.repository.interface.js';
+} from '../interfaces/password-reset-token.repository.interface';
 
 export class DrizzlePasswordResetTokenRepository implements IPasswordResetTokenRepository {
   constructor(private readonly db: Database) {}

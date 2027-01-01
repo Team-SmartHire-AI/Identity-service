@@ -1,5 +1,5 @@
 import { index, integer, pgEnum, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
-import { users } from './users.schema.js';
+import { users } from './users.schema';
 
 export const otpPurposeEnum = pgEnum('otp_purpose', ['EMAIL_VERIFICATION', 'PASSWORD_RESET']);
 

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/fix-dist-extensions.mjs",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -18,7 +18,7 @@
     "format:check": "prettier --check .",
     "test": "tsx tests/run.ts",
     "test:unit": "vitest run",
-    "test:integration": "playwright test",
+    "test:integration": "node tests/run-playwright.mjs",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
@@ -27,7 +27,7 @@
     "db:studio": "drizzle-kit studio",
     "admin:provision": "tsx src/cli/provision-admin.ts",
     "admin:rotate-password": "tsx src/cli/rotate-admin-password.ts",
-    "test:suites": "vitest run && playwright test"
+    "test:suites": "vitest run && npm run test:integration"
   },
   "keywords": [
     "smarthire",
@@ -47,8 +47,10 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jose": "^6.3.1",
+    "multer": "^2.5.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "sanitize-html": "^2.19.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -57,8 +59,10 @@
     "@types/amqplib": "^0.10.8",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/sanitize-html": "^2.16.2",
     "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",

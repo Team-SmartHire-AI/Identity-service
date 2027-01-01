@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
-import type { IAdminAuthorizationService } from '../services/admin-authorization.service.js';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import type { IAdminAuthorizationService } from '../services/admin-authorization.service';
 
 export function requireAdmin(authorization: IAdminAuthorizationService): RequestHandler {
   return async (req, res, next) => {

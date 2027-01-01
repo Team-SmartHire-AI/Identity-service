@@ -1,4 +1,4 @@
-import type { AuthLoginResult } from '../../dtos/auth.dto.js';
+import type { AuthLoginResult } from '../../dtos/auth.dto';
 
 export interface GoogleIdentity {
   sub: string;
