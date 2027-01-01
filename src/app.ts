@@ -31,6 +31,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
       API_ROUTES.ADMIN_PREFIX,
       API_ROUTES.CANDIDATE_PREFIX,
       API_ROUTES.ORGANIZATION_PREFIX,
+      API_ROUTES.RESUMES_PREFIX,
     ].map((prefix) => API_ROUTES.API_V1_PREFIX + prefix),
     checkAuthOrigin(env.corsOrigins),
   );
@@ -53,6 +54,8 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.adminCompanyController,
       container.organizationProfileController,
       container.recruiterGuard,
+      container.resumeController,
+      container.candidateGuard,
     ),
   );
 

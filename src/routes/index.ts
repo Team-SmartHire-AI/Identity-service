@@ -10,9 +10,11 @@ import type { IAdminCompanyController } from '../controllers/interfaces/admin/ad
 import type { IAdminProfileController } from '../controllers/interfaces/admin/admin-profile.controller.interface';
 import type { IAuthController } from '../controllers/interfaces/auth.controller.interface';
 import type { IOrganizationProfileController } from '../controllers/interfaces/organization/organization-profile.controller.interface';
+import type { IResumeController } from '../controllers/interfaces/resume.controller.interface';
 import { createAuthRouter } from './auth.routes';
 import { createGithubRouter } from './github.routes';
 import { createGoogleRouter } from './google.routes';
+import { createResumeRouter } from './resume.routes';
 
 export function createApiRouter(
   authController: IAuthController,
@@ -24,6 +26,8 @@ export function createApiRouter(
   adminCompanyController?: IAdminCompanyController,
   organizationProfileController?: IOrganizationProfileController,
   recruiterGuard?: RequestHandler,
+  resumeController?: IResumeController,
+  candidateGuard?: RequestHandler,
 ): Router {
   const router = Router();
 
@@ -50,6 +54,10 @@ export function createApiRouter(
   }
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));
   router.use(API_ROUTES.AUTH_PREFIX, createGithubRouter(github));
+
+  if (resumeController && candidateGuard) {
+    router.use(API_ROUTES.RESUMES_PREFIX, createResumeRouter(resumeController, candidateGuard));
+  }
 
   return router;
 }

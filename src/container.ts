@@ -77,6 +77,18 @@ import type { ITokenService } from './services/interfaces/token.service.interfac
 import { ScryptPasswordHasher } from './services/password-hasher.service';
 import { RabbitMqAuthEventPublisher } from './services/rabbitmq-auth-event.publisher';
 import { HmacTokenService } from './services/token.service';
+import { RESUME_CONFIG } from './constants/index';
+import { ResumeController } from './controllers/resume.controller';
+import type { IResumeController } from './controllers/interfaces/resume.controller.interface';
+import { requireCandidate } from './middlewares/require-candidate.middleware';
+import { DrizzleResumeRepository } from './repositories/implementations/drizzle-resume.repository';
+import type { IResumeRepository } from './repositories/interfaces/resume.repository.interface';
+import type { IFileStorageService } from './services/interfaces/file-storage.interface';
+import type { IResumeEventPublisher } from './services/interfaces/resume-event-publisher.interface';
+import type { IResumeService } from './services/interfaces/resume.service.interface';
+import { LocalFileStorageService } from './services/local-file-storage.service';
+import { RabbitMqResumeEventPublisher } from './services/rabbitmq-resume-event.publisher';
+import { ResumeService } from './services/resume.service';
 
 export interface AppContainer {
   candidateAccountRepository: ICandidateAccountRepository;
@@ -117,6 +129,12 @@ export interface AppContainer {
   authEventPublisher: IAuthEventPublisher;
   authService: IAuthService;
   authController: IAuthController;
+  candidateGuard: RequestHandler;
+  resumeRepository: IResumeRepository;
+  fileStorageService: IFileStorageService;
+  resumeEventPublisher: IResumeEventPublisher;
+  resumeService: IResumeService;
+  resumeController: IResumeController;
 }
 
 export type ContainerOverrides = Partial<AppContainer>;
@@ -231,6 +249,15 @@ export function createContainer(
   const candidateAccountController =
     overrides.candidateAccountController ?? new CandidateAccountController(candidateAccountService);
 
+  const resumeRepository = overrides.resumeRepository ?? new DrizzleResumeRepository(db);
+  const fileStorageService =
+    overrides.fileStorageService ?? new LocalFileStorageService(RESUME_CONFIG.STORAGE_DIR);
+  const resumeEventPublisher = overrides.resumeEventPublisher ?? new RabbitMqResumeEventPublisher();
+  const resumeService =
+    overrides.resumeService ??
+    new ResumeService(resumeRepository, fileStorageService, resumeEventPublisher);
+  const resumeController = overrides.resumeController ?? new ResumeController(resumeService);
+  const candidateGuard = overrides.candidateGuard ?? requireCandidate(tokenService, userRepository);
   return {
     candidateAccountRepository,
     candidateAccountService,
@@ -250,6 +277,12 @@ export function createContainer(
     organizationProfileRepository,
     organizationProfileService,
     organizationProfileController,
+    candidateGuard,
+    resumeRepository,
+    fileStorageService,
+    resumeEventPublisher,
+    resumeService,
+    resumeController,
     googleUserRepository,
     googleProvider,
     googleAuthService,
