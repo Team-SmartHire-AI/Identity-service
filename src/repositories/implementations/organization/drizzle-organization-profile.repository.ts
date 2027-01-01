@@ -1,16 +1,16 @@
 import { eq } from 'drizzle-orm';
-import { RESPONSE_MESSAGES } from '../../../constants/index.js';
-import type { Database } from '../../../db/index.js';
-import { organizationProfiles } from '../../../db/schema/organization-profiles.schema.js';
-import { AppError } from '../../../errors/app.error.js';
-import { OrganizationProfileMapper } from '../../../mappers/organization-profile.mapper.js';
+import { RESPONSE_MESSAGES } from '../../../constants/index';
+import type { Database } from '../../../db/index';
+import { organizationProfiles } from '../../../db/schema/organization-profiles.schema';
+import { AppError } from '../../../errors/app.error';
+import { OrganizationProfileMapper } from '../../../mappers/organization-profile.mapper';
 import type {
   CreateOrganizationProfileInput,
   OrganizationProfile,
   UpdateOrganizationProfileInput,
-} from '../../../models/organization-profile.model.js';
-import { hasPostgresErrorCode } from '../../../utils/postgres-error.util.js';
-import type { IOrganizationProfileRepository } from '../../interfaces/organization/organization-profile.repository.interface.js';
+} from '../../../models/organization-profile.model';
+import { hasPostgresErrorCode } from '../../../utils/postgres-error.util';
+import type { IOrganizationProfileRepository } from '../../interfaces/organization/organization-profile.repository.interface';
 
 export class DrizzleOrganizationProfileRepository implements IOrganizationProfileRepository {
   constructor(private readonly db: Database) {}

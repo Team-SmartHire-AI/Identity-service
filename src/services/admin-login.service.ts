@@ -1,9 +1,9 @@
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import type { AuthLoginResult, LoginRequestDto } from '../dtos/auth.dto.js';
-import { AppError } from '../errors/app.error.js';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
-import type { ILoginSessionService } from './login-session.service.js';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import type { AuthLoginResult, LoginRequestDto } from '../dtos/auth.dto';
+import { AppError } from '../errors/app.error';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface';
+import type { ILoginSessionService } from './login-session.service';
 
 export interface IAdminLoginService {
   login(input: LoginRequestDto): Promise<AuthLoginResult>;

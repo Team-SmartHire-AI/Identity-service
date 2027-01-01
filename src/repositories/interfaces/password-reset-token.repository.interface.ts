@@ -1,8 +1,8 @@
 import type {
   CreatePasswordResetTokenInput,
   PasswordResetTokenRecord,
-} from '../../models/password-reset-token.model.js';
-import type { IBaseRepository } from './base.repository.interface.js';
+} from '../../models/password-reset-token.model';
+import type { IBaseRepository } from './base.repository.interface';
 
 export interface ConsumeAndResetPasswordInput {
   tokenId: string;

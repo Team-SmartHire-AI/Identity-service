@@ -1,5 +1,5 @@
 import { integer, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
-import { users } from './users.schema.js';
+import { users } from './users.schema';
 
 export const organizationProfiles = pgTable('organization_profiles', {
   id: uuid('id').defaultRandom().primaryKey(),

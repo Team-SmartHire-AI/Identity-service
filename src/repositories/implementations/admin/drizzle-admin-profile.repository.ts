@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import type { Database } from '../../../db/index.js';
-import { users } from '../../../db/schema/index.js';
-import type { User } from '../../../models/user.model.js';
-import type { IAdminProfileRepository } from '../../interfaces/admin/admin-profile.repository.interface.js';
+import type { Database } from '../../../db/index';
+import { users } from '../../../db/schema/index';
+import type { User } from '../../../models/user.model';
+import type { IAdminProfileRepository } from '../../interfaces/admin/admin-profile.repository.interface';
 
 export class DrizzleAdminProfileRepository implements IAdminProfileRepository {
   constructor(private readonly db: Database) {}

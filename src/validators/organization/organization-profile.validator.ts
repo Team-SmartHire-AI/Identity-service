@@ -1,6 +1,6 @@
 import sanitizeHtml from 'sanitize-html';
 import { z } from 'zod';
-import { VALIDATION_MESSAGES } from '../../constants/index.js';
+import { VALIDATION_MESSAGES } from '../../constants/index';
 
 export const MAX_ORGANIZATION_EMPLOYEE_COUNT = 10_000_000;
 

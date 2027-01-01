@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { z } from 'zod';
-import { ERROR_CODES, RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
+import { ERROR_CODES, RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
 
 export interface ValidationSchemas {
   body?: z.ZodType;

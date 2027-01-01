@@ -10,7 +10,9 @@ export function requireCandidate(authorization: ICandidateAuthorizationService):
     if (!bearer) {
       throw AppError.unauthorized(RESPONSE_MESSAGES.AUTHENTICATION_REQUIRED);
     }
-    res.locals.candidate = await authorization.authorize(bearer[1]);
+    const candidate = await authorization.authorize(bearer[1]);
+    res.locals.candidate = candidate;
+    res.locals.user = candidate;
     next();
   };
 }
