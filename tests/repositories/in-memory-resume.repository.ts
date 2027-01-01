@@ -88,13 +88,6 @@ export class InMemoryResumeRepository implements IResumeRepository {
     }
 
     const previousResume = this.clone(target);
-
-    for (const record of this.records.values()) {
-      if (record.candidateId === input.candidateId && record.isCurrent) {
-        this.records.set(record.id, { ...record, isCurrent: false, updatedAt: input.now });
-      }
-    }
-
     this.records.delete(target.id);
 
     const created: ResumeRecord = {
@@ -105,7 +98,7 @@ export class InMemoryResumeRepository implements IResumeRepository {
       fileSize: input.fileSize,
       mimeType: input.mimeType,
       checksumSha256: input.checksumSha256,
-      isCurrent: true,
+      isCurrent: target.isCurrent,
       scanStatus: 'PENDING',
       uploadedAt: input.now,
       createdAt: input.now,

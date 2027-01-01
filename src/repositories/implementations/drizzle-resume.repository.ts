@@ -114,17 +114,6 @@ export class DrizzleResumeRepository implements IResumeRepository {
         return { status: 'not_found' };
       }
 
-      // Clear any current flag first to satisfy the partial unique index.
-      await tx
-        .update(candidateResumes)
-        .set({ isCurrent: false, updatedAt: input.now })
-        .where(
-          and(
-            eq(candidateResumes.candidateId, input.candidateId),
-            eq(candidateResumes.isCurrent, true),
-          ),
-        );
-
       await tx
         .delete(candidateResumes)
         .where(
@@ -134,7 +123,8 @@ export class DrizzleResumeRepository implements IResumeRepository {
           ),
         );
 
-      // Replacing makes the new file the only current resume.
+      // Preserve the replaced resume's current flag so replacing an inactive resume
+      // never steals primary status from the active resume.
       const [created] = await tx
         .insert(candidateResumes)
         .values({
@@ -144,7 +134,7 @@ export class DrizzleResumeRepository implements IResumeRepository {
           fileSize: input.fileSize,
           mimeType: input.mimeType,
           checksumSha256: input.checksumSha256,
-          isCurrent: true,
+          isCurrent: target.isCurrent,
           scanStatus: 'PENDING',
           uploadedAt: input.now,
           createdAt: input.now,

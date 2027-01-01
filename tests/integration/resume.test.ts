@@ -99,7 +99,14 @@ test('resume workflow enforces validation, max 5 limit, atomic replace, headers,
     const authA = { Authorization: `Bearer ${tokenA}` };
     const authB = { Authorization: `Bearer ${tokenB}` };
 
-    // 1. Auth guards: unauthenticated -> 401, non-candidate -> 403
+    // 1. Auth & origin guards: untrusted origin -> 403, unauthenticated -> 401, non-candidate -> 403
+    expect(
+      (
+        await request.get(resumesUrl, {
+          headers: { ...authA, Origin: 'https://untrusted.example' },
+        })
+      ).status(),
+    ).toBe(403);
     expect((await request.get(resumesUrl)).status()).toBe(401);
     expect(
       (
@@ -248,15 +255,28 @@ test('resume workflow enforces validation, max 5 limit, atomic replace, headers,
     });
     expect(sixthRes.status()).toBe(409);
 
-    // 10. Activate an earlier resume, delete an inactive resume, then delete the active resume
+    // 10. Activate an earlier resume, replace an inactive resume (preserves isCurrent=false),
+    // delete an inactive resume, then delete the active resume
     const activateRes = await request.patch(`${resumesUrl}/${secondId}/activate`, {
       headers: authA,
     });
     expect(activateRes.status()).toBe(200);
     expect((await activateRes.json()).data.resume.isCurrent).toBe(true);
 
+    const replaceInactiveRes = await request.put(`${resumesUrl}/${replaced.id}`, {
+      headers: authA,
+      multipart: {
+        file: { name: 'secondary-v2.docx', mimeType: DOCX_MIME, buffer: docxBuffer('sec-v2') },
+      },
+    });
+    expect(replaceInactiveRes.status()).toBe(200);
+    const replacedInactive = (await replaceInactiveRes.json()).data.resume;
+    expect(replacedInactive.isCurrent).toBe(false);
+    const afterInactiveReplace = await (await request.get(resumesUrl, { headers: authA })).json();
+    expect(afterInactiveReplace.data.currentResume.id).toBe(secondId);
+
     // Deleting an inactive resume keeps the active resume unchanged
-    const deleteInactiveRes = await request.delete(`${resumesUrl}/${replaced.id}`, {
+    const deleteInactiveRes = await request.delete(`${resumesUrl}/${replacedInactive.id}`, {
       headers: authA,
     });
     expect(deleteInactiveRes.status()).toBe(200);

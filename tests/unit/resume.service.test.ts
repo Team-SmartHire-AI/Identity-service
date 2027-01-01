@@ -154,12 +154,33 @@ describe('ResumeService', () => {
     expect(files.size).toBe(1);
     expect((await service.listResumes(candidateId)).currentResume?.id).toBe(first.id);
 
-    // Valid replace succeeds, deletes old file, and publishes replaced event
+    // Valid replace of active resume keeps it current, deletes old file, and publishes replaced event
     const replaced = await service.replaceResume(candidateId, first.id, makeDocx('v2.docx'));
     expect(replaced.fileName).toBe('v2.docx');
     expect(replaced.isCurrent).toBe(true);
     expect(files.size).toBe(1);
     expect(publisher.publishResumeReplaced).toHaveBeenCalledOnce();
+  });
+
+  it('preserves isCurrent=false when replacing an inactive resume', async () => {
+    const { service } = createHarness();
+    const candidateId = randomUUID();
+
+    const inactive = await service.uploadResume(candidateId, makePdf('old.pdf', '1'));
+    const active = await service.uploadResume(candidateId, makePdf('primary.pdf', '2'));
+
+    const replacedInactive = await service.replaceResume(
+      candidateId,
+      inactive.id,
+      makeDocx('updated-secondary.docx'),
+    );
+
+    expect(replacedInactive.fileName).toBe('updated-secondary.docx');
+    expect(replacedInactive.isCurrent).toBe(false);
+
+    const list = await service.listResumes(candidateId);
+    expect(list.currentResume?.id).toBe(active.id);
+    expect(list.resumes.filter((item) => item.isCurrent)).toHaveLength(1);
   });
 
   it('prevents one candidate from accessing or replacing another candidate resume', async () => {
