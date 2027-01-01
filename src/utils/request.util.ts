@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import type { AuthUserDto } from '../dtos/auth.dto.js';
-import { AppError } from '../errors/app.error.js';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import type { AuthUserDto } from '../dtos/auth.dto';
+import { AppError } from '../errors/app.error';
 
 export function getAuthenticatedUserId(res: Response, localsKey: 'admin' | 'recruiter'): string {
   const actor = res.locals[localsKey] as AuthUserDto | undefined;

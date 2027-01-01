@@ -1,11 +1,11 @@
 import type { Request, Response } from 'express';
-import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index.js';
-import type { UpdateAdminProfileRequestDto } from '../../dtos/admin/admin-profile.dto.js';
-import type { AuthUserDto } from '../../dtos/auth.dto.js';
-import { AppError } from '../../errors/app.error.js';
-import type { IAdminProfileService } from '../../services/interfaces/admin/admin-profile.service.interface.js';
-import { sendSuccess } from '../../utils/api-response.js';
-import type { IAdminProfileController } from '../interfaces/admin/admin-profile.controller.interface.js';
+import { HTTP_STATUS, RESPONSE_MESSAGES } from '../../constants/index';
+import type { UpdateAdminProfileRequestDto } from '../../dtos/admin/admin-profile.dto';
+import type { AuthUserDto } from '../../dtos/auth.dto';
+import { AppError } from '../../errors/app.error';
+import type { IAdminProfileService } from '../../services/interfaces/admin/admin-profile.service.interface';
+import { sendSuccess } from '../../utils/api-response';
+import type { IAdminProfileController } from '../interfaces/admin/admin-profile.controller.interface';
 
 function getAuthenticatedAdminId(res: Response): string {
   const admin = res.locals.admin as AuthUserDto | undefined;

@@ -6,12 +6,12 @@ import {
   isValidPdfStructure,
   resumeIdParamsSchema,
   sanitizeResumeFilename,
-} from '../../src/validators/resume.validator.js';
+} from '../../src/validators/resume.validator';
 import {
   buildZipFixture,
   createValidDocxFixture,
   createValidPdfFixture,
-} from '../helpers/resume-fixtures.js';
+} from '../helpers/resume-fixtures';
 
 describe('resume.validator', () => {
   it('accepts valid UUID resumeId and rejects invalid values', () => {

@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import type { Database } from '../../db/index.js';
-import { refreshTokens, users } from '../../db/schema/index.js';
-import type { AdminPasswordRepository } from '../../services/admin-password.service.js';
+import type { Database } from '../../db/index';
+import { refreshTokens, users } from '../../db/schema/index';
+import type { AdminPasswordRepository } from '../../services/admin-password.service';
 
 export class DrizzleAdminPasswordRepository implements AdminPasswordRepository {
   constructor(private readonly db: Database) {}

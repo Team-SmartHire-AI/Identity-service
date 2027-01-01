@@ -1,13 +1,13 @@
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { RESUME_CONFIG } from '../../src/constants/index.js';
-import type { UploadedResumeFile } from '../../src/dtos/resume.dto.js';
-import type { IFileStorageService } from '../../src/services/interfaces/file-storage.interface.js';
-import type { IResumeEventPublisher } from '../../src/services/interfaces/resume-event-publisher.interface.js';
-import { ResumeService } from '../../src/services/resume.service.js';
-import { InMemoryResumeRepository } from '../repositories/in-memory-resume.repository.js';
-import { createValidDocxFixture, createValidPdfFixture } from '../helpers/resume-fixtures.js';
+import { RESUME_CONFIG } from '../../src/constants/index';
+import type { UploadedResumeFile } from '../../src/dtos/resume.dto';
+import type { IFileStorageService } from '../../src/services/interfaces/file-storage.interface';
+import type { IResumeEventPublisher } from '../../src/services/interfaces/resume-event-publisher.interface';
+import { ResumeService } from '../../src/services/resume.service';
+import { InMemoryResumeRepository } from '../repositories/in-memory-resume.repository';
+import { createValidDocxFixture, createValidPdfFixture } from '../helpers/resume-fixtures';
 
 const PDF_MIME = 'application/pdf';
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';

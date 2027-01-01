@@ -10,7 +10,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { users } from './users.schema.js';
+import { users } from './users.schema';
 
 export const resumeScanStatusEnum = pgEnum('resume_scan_status', [
   'PENDING',

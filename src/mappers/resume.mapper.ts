@@ -1,5 +1,5 @@
-import type { ResumeDto } from '../dtos/resume.dto.js';
-import type { ResumeRecord } from '../models/resume.model.js';
+import type { ResumeDto } from '../dtos/resume.dto';
+import type { ResumeRecord } from '../models/resume.model';
 
 export class ResumeMapper {
   public static toDto(record: ResumeRecord): ResumeDto {

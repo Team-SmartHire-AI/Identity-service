@@ -2,7 +2,7 @@ import type {
   CreateOrganizationProfileRequestDto,
   OrganizationProfileDto,
   UpdateOrganizationProfileRequestDto,
-} from '../../../dtos/organization/organization-profile.dto.js';
+} from '../../../dtos/organization/organization-profile.dto';
 
 export interface IOrganizationProfileService {
   getProfile(userId: string): Promise<OrganizationProfileDto | null>;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Database } from '../../src/db/index.js';
-import type { ResumeRecord } from '../../src/models/resume.model.js';
-import { DrizzleResumeRepository } from '../../src/repositories/implementations/drizzle-resume.repository.js';
+import type { Database } from '../../src/db/index';
+import type { ResumeRecord } from '../../src/models/resume.model';
+import { DrizzleResumeRepository } from '../../src/repositories/implementations/drizzle-resume.repository';
 
 function makeRecord(overrides: Partial<ResumeRecord> = {}): ResumeRecord {
   const now = new Date('2026-12-30T10:00:00.000Z');

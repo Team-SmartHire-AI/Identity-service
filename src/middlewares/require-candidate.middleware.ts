@@ -1,10 +1,10 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
-import { AuthMapper } from '../mappers/auth.mapper.js';
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
-import type { ITokenService } from '../services/interfaces/token.service.interface.js';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import { AuthMapper } from '../mappers/auth.mapper';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface';
+import type { ITokenService } from '../services/interfaces/token.service.interface';
 
 export function requireCandidate(
   tokens: Pick<ITokenService, 'verifyAccessToken'>,

@@ -4,7 +4,7 @@ import type {
   ResumeListDto,
   ResumeRulesDto,
   UploadedResumeFile,
-} from '../../dtos/resume.dto.js';
+} from '../../dtos/resume.dto';
 
 export interface IResumeService {
   getRules(): ResumeRulesDto;

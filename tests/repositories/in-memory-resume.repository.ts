@@ -3,13 +3,13 @@ import type {
   CreateResumeInput,
   ReplaceResumeInput,
   ResumeRecord,
-} from '../../src/models/resume.model.js';
+} from '../../src/models/resume.model';
 import type {
   CreateResumeResult,
   DeleteResumeResult,
   IResumeRepository,
   ReplaceResumeResult,
-} from '../../src/repositories/interfaces/resume.repository.interface.js';
+} from '../../src/repositories/interfaces/resume.repository.interface';
 
 export class InMemoryResumeRepository implements IResumeRepository {
   private readonly records = new Map<string, ResumeRecord>();

@@ -1,6 +1,6 @@
-import type { IUserRepository } from '../repositories/interfaces/user.repository.interface.js';
-import type { IPasswordHasher } from './interfaces/password-hasher.interface.js';
-import { passwordPolicySchema } from '../validators/auth.validator.js';
+import type { IUserRepository } from '../repositories/interfaces/user.repository.interface';
+import type { IPasswordHasher } from './interfaces/password-hasher.interface';
+import { passwordPolicySchema } from '../validators/auth.validator';
 import { z } from 'zod';
 
 export const adminCredentials = z.object({

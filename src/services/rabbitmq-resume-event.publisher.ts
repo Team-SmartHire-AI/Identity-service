@@ -1,11 +1,11 @@
-import { env } from '../config/env.js';
-import { publishRabbitMqEvent } from '../config/rabbitmq.js';
-import { RESUME_ROUTING_KEYS } from '../constants/index.js';
+import { env } from '../config/env';
+import { publishRabbitMqEvent } from '../config/rabbitmq';
+import { RESUME_ROUTING_KEYS } from '../constants/index';
 import type {
   IResumeEventPublisher,
   ResumeReplacedEventPayload,
   ResumeUploadedEventPayload,
-} from './interfaces/resume-event-publisher.interface.js';
+} from './interfaces/resume-event-publisher.interface';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
 const BASE_RETRY_DELAY_MS = 100;

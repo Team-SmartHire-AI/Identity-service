@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
-import type { Database } from '../../db/index.js';
-import { users } from '../../db/schema/index.js';
-import type { User } from '../../models/user.model.js';
-import type { GithubIdentity } from '../../services/interfaces/github-auth.interface.js';
-import type { IGithubUserRepository } from '../interfaces/github-user.repository.interface.js';
+import type { Database } from '../../db/index';
+import { users } from '../../db/schema/index';
+import type { User } from '../../models/user.model';
+import type { GithubIdentity } from '../../services/interfaces/github-auth.interface';
+import type { IGithubUserRepository } from '../interfaces/github-user.repository.interface';
 
 export class DrizzleGithubUserRepository implements IGithubUserRepository {
   constructor(private readonly db: Database) {}

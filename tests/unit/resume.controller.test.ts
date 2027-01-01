@@ -2,11 +2,11 @@ import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import express from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ResumeController } from '../../src/controllers/resume.controller.js';
-import type { ResumeDto } from '../../src/dtos/resume.dto.js';
-import { errorMiddleware } from '../../src/middlewares/error.middleware.js';
-import type { IResumeService } from '../../src/services/interfaces/resume.service.interface.js';
-import { createValidPdfFixture } from '../helpers/resume-fixtures.js';
+import { ResumeController } from '../../src/controllers/resume.controller';
+import type { ResumeDto } from '../../src/dtos/resume.dto';
+import { errorMiddleware } from '../../src/middlewares/error.middleware';
+import type { IResumeService } from '../../src/services/interfaces/resume.service.interface';
+import { createValidPdfFixture } from '../helpers/resume-fixtures';
 
 function makeResumeDto(overrides: Partial<ResumeDto> = {}): ResumeDto {
   return {

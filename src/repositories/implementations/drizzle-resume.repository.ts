@@ -1,17 +1,17 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { Database } from '../../db/index.js';
-import { candidateResumes, users } from '../../db/schema/index.js';
+import type { Database } from '../../db/index';
+import { candidateResumes, users } from '../../db/schema/index';
 import type {
   CreateResumeInput,
   ReplaceResumeInput,
   ResumeRecord,
-} from '../../models/resume.model.js';
+} from '../../models/resume.model';
 import type {
   CreateResumeResult,
   DeleteResumeResult,
   IResumeRepository,
   ReplaceResumeResult,
-} from '../interfaces/resume.repository.interface.js';
+} from '../interfaces/resume.repository.interface';
 
 export class DrizzleResumeRepository implements IResumeRepository {
   constructor(private readonly db: Database) {}

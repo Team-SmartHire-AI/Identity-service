@@ -2,11 +2,11 @@ import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import express, { type RequestHandler } from 'express';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RESUME_CONFIG, RESUME_UPLOAD_LIMITS } from '../../src/constants/index.js';
-import type { IResumeController } from '../../src/controllers/interfaces/resume.controller.interface.js';
-import { errorMiddleware } from '../../src/middlewares/error.middleware.js';
-import { createResumeRouter } from '../../src/routes/resume.routes.js';
-import { createValidPdfFixture } from '../helpers/resume-fixtures.js';
+import { RESUME_CONFIG, RESUME_UPLOAD_LIMITS } from '../../src/constants/index';
+import type { IResumeController } from '../../src/controllers/interfaces/resume.controller.interface';
+import { errorMiddleware } from '../../src/middlewares/error.middleware';
+import { createResumeRouter } from '../../src/routes/resume.routes';
+import { createValidPdfFixture } from '../helpers/resume-fixtures';
 
 function createTestServer() {
   const controller: IResumeController = {

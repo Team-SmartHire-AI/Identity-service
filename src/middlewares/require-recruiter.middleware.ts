@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import { RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
-import type { IRecruiterAuthorizationService } from '../services/interfaces/recruiter-authorization.service.interface.js';
+import { RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import type { IRecruiterAuthorizationService } from '../services/interfaces/recruiter-authorization.service.interface';
 
 export function requireRecruiter(authorization: IRecruiterAuthorizationService): RequestHandler {
   return async (req, res, next) => {

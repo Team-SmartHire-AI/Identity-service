@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { pool } from '../config/postgres.js';
-import * as schema from './schema/index.js';
+import { pool } from '../config/postgres';
+import * as schema from './schema/index';
 
 export { pool };
 

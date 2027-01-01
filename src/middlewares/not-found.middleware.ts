@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
-import { ERROR_CODES, RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
-import { getSanitizedRequestPath } from '../utils/request.util.js';
+import { ERROR_CODES, RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import { getSanitizedRequestPath } from '../utils/request.util';
 
 export function notFoundMiddleware(req: Request, _res: Response, next: NextFunction): void {
   next(

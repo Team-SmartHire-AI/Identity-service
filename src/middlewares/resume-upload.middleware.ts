@@ -1,9 +1,9 @@
 import path from 'node:path';
 import type { RequestHandler } from 'express';
 import multer, { MulterError } from 'multer';
-import { RESUME_CONFIG, RESPONSE_MESSAGES } from '../constants/index.js';
-import { AppError } from '../errors/app.error.js';
-import { sanitizeResumeFilename } from '../validators/resume.validator.js';
+import { RESUME_CONFIG, RESPONSE_MESSAGES } from '../constants/index';
+import { AppError } from '../errors/app.error';
+import { sanitizeResumeFilename } from '../validators/resume.validator';
 
 const upload = multer({
   storage: multer.memoryStorage(),

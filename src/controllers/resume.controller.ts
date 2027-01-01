@@ -1,13 +1,13 @@
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
-import { logger } from '../config/logger.js';
-import { HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
-import type { AuthUserDto } from '../dtos/auth.dto.js';
-import type { UploadedResumeFile } from '../dtos/resume.dto.js';
-import { AppError } from '../errors/app.error.js';
-import type { IResumeService } from '../services/interfaces/resume.service.interface.js';
-import { sendSuccess } from '../utils/api-response.js';
-import type { IResumeController } from './interfaces/resume.controller.interface.js';
+import { logger } from '../config/logger';
+import { HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index';
+import type { AuthUserDto } from '../dtos/auth.dto';
+import type { UploadedResumeFile } from '../dtos/resume.dto';
+import { AppError } from '../errors/app.error';
+import type { IResumeService } from '../services/interfaces/resume.service.interface';
+import { sendSuccess } from '../utils/api-response';
+import type { IResumeController } from './interfaces/resume.controller.interface';
 
 function getAuthenticatedCandidateId(res: Response): string {
   const user = res.locals.user as AuthUserDto | undefined;

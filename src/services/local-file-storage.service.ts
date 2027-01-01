@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { access, mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { IFileStorageService } from './interfaces/file-storage.interface.js';
+import type { IFileStorageService } from './interfaces/file-storage.interface';
 
 export class LocalFileStorageService implements IFileStorageService {
   private readonly baseDir: string;

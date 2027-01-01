@@ -1,25 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { logger } from '../config/logger.js';
-import { LOG_MESSAGES, RESUME_CONFIG, RESPONSE_MESSAGES } from '../constants/index.js';
+import { logger } from '../config/logger';
+import { LOG_MESSAGES, RESUME_CONFIG, RESPONSE_MESSAGES } from '../constants/index';
 import type {
   ResumeDownloadResult,
   ResumeDto,
   ResumeListDto,
   ResumeRulesDto,
   UploadedResumeFile,
-} from '../dtos/resume.dto.js';
-import { AppError } from '../errors/app.error.js';
-import { ResumeMapper } from '../mappers/resume.mapper.js';
-import type { ResumeRecord } from '../models/resume.model.js';
-import type { IResumeRepository } from '../repositories/interfaces/resume.repository.interface.js';
-import {
-  detectVerifiedResumeType,
-  sanitizeResumeFilename,
-} from '../validators/resume.validator.js';
-import type { IFileStorageService } from './interfaces/file-storage.interface.js';
-import type { IResumeEventPublisher } from './interfaces/resume-event-publisher.interface.js';
-import type { IResumeService } from './interfaces/resume.service.interface.js';
+} from '../dtos/resume.dto';
+import { AppError } from '../errors/app.error';
+import { ResumeMapper } from '../mappers/resume.mapper';
+import type { ResumeRecord } from '../models/resume.model';
+import type { IResumeRepository } from '../repositories/interfaces/resume.repository.interface';
+import { detectVerifiedResumeType, sanitizeResumeFilename } from '../validators/resume.validator';
+import type { IFileStorageService } from './interfaces/file-storage.interface';
+import type { IResumeEventPublisher } from './interfaces/resume-event-publisher.interface';
+import type { IResumeService } from './interfaces/resume.service.interface';
 
 interface PreparedResumeFile {
   fileName: string;

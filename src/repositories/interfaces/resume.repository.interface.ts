@@ -2,7 +2,7 @@ import type {
   CreateResumeInput,
   ReplaceResumeInput,
   ResumeRecord,
-} from '../../models/resume.model.js';
+} from '../../models/resume.model';
 
 export type CreateResumeResult =
   { status: 'created'; resume: ResumeRecord } | { status: 'limit_exceeded' };

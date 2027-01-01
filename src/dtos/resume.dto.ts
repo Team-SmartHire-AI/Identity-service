@@ -1,4 +1,4 @@
-import type { ResumeScanStatus } from '../models/resume.model.js';
+import type { ResumeScanStatus } from '../models/resume.model';
 
 export interface ResumeDto {
   id: string;

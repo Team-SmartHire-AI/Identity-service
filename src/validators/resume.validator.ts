@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { z } from 'zod';
-import { VALIDATION_MESSAGES, type RESUME_CONFIG } from '../constants/index.js';
+import { VALIDATION_MESSAGES, type RESUME_CONFIG } from '../constants/index';
 
 export const resumeIdParamsSchema = z.object({
   resumeId: z.uuid(VALIDATION_MESSAGES.RESUME_ID_INVALID),
