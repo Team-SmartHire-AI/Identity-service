@@ -1,10 +1,9 @@
 import { Router } from 'express';
 import type { CandidateAccountController } from '../../controllers/candidate/candidate-account.controller';
-
-export const CANDIDATE_ME = '/candidate/me';
+import { API_ROUTES } from '../../constants/index';
 
 export function createCandidateRouter(controller: Pick<CandidateAccountController, 'me'>) {
   const router = Router();
-  router.get(CANDIDATE_ME, controller.me);
+  router.get(API_ROUTES.CANDIDATE_ME, controller.me);
   return router;
 }

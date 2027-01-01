@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { createApp } from '../../src/app';
 import { API_ROUTES } from '../../src/constants/index';
 import { createContainer } from '../../src/container';
-import { CANDIDATE_ME } from '../../src/routes/candidate/candidate.routes';
+import { env } from '../../src/config/env';
 import { InMemoryUserRepository } from '../repositories/in-memory-user.repository';
 
 test('candidate account comes from the verified session and excludes private fields', async ({
@@ -25,7 +25,12 @@ test('candidate account comes from the verified session and excludes private fie
     await once(server, 'listening');
     const address = server.address();
     if (!address || typeof address === 'string') throw Error('Missing HTTP address');
-    const url = 'http://127.0.0.1:' + address.port + API_ROUTES.API_V1_PREFIX + CANDIDATE_ME;
+    const url =
+      'http://127.0.0.1:' +
+      address.port +
+      API_ROUTES.API_V1_PREFIX +
+      API_ROUTES.CANDIDATE_PREFIX +
+      API_ROUTES.CANDIDATE_ME;
     expect((await request.get(url)).status()).toBe(401);
     const access = container.tokenService.signAccessToken(
       current.id,
@@ -33,6 +38,18 @@ test('candidate account comes from the verified session and excludes private fie
       current.tokenVersion,
     );
     const headers = { authorization: 'Bearer ' + access };
+    const trusted = await request.get(url, { headers: { ...headers, origin: env.corsOrigins[0] } });
+    expect(trusted.status()).toBe(200);
+    const untrusted = await request.get(url, {
+      headers: { ...headers, origin: 'https://untrusted.invalid' },
+    });
+    expect(untrusted.status()).toBe(403);
+    expect((await untrusted.json()).message).toBe('Untrusted request origin');
+    const crossSite = await request.get(url, {
+      headers: { ...headers, 'sec-fetch-site': 'cross-site' },
+    });
+    expect(crossSite.status()).toBe(403);
+    // Dashboard Service makes authenticated requests without browser origin headers.
     const result = await request.get(url, { headers, params: { userId: randomUUID() } });
     expect(result.status()).toBe(200);
     expect(result.headers()['cache-control']).toContain('no-store');

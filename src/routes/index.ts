@@ -28,7 +28,7 @@ export function createApiRouter(
   const router = Router();
 
   router.use(API_ROUTES.AUTH_PREFIX, createAuthRouter(authController));
-  router.use(createCandidateRouter(candidateAccountController));
+  router.use(API_ROUTES.CANDIDATE_PREFIX, createCandidateRouter(candidateAccountController));
   router.use(API_ROUTES.ADMIN_PREFIX, createAdminRouter(authController, adminGuard));
   if (adminProfileController) {
     router.use(
