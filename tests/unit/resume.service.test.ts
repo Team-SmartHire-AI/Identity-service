@@ -7,20 +7,18 @@ import type { IFileStorageService } from '../../src/services/interfaces/file-sto
 import type { IResumeEventPublisher } from '../../src/services/interfaces/resume-event-publisher.interface.js';
 import { ResumeService } from '../../src/services/resume.service.js';
 import { InMemoryResumeRepository } from '../repositories/in-memory-resume.repository.js';
+import { createValidDocxFixture, createValidPdfFixture } from '../helpers/resume-fixtures.js';
 
 const PDF_MIME = 'application/pdf';
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 function makePdf(fileName = 'resume.pdf', content = 'sample resume'): UploadedResumeFile {
-  const buffer = Buffer.from(`%PDF-1.7\n${content}`);
+  const buffer = createValidPdfFixture(content);
   return { fileName, mimeType: PDF_MIME, fileSize: buffer.length, buffer };
 }
 
-function makeDocx(fileName = 'resume.docx'): UploadedResumeFile {
-  const buffer = Buffer.concat([
-    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
-    Buffer.from('[Content_Types].xml word/document.xml'),
-  ]);
+function makeDocx(fileName = 'resume.docx', content = 'sample resume'): UploadedResumeFile {
+  const buffer = createValidDocxFixture(content);
   return { fileName, mimeType: DOCX_MIME, fileSize: buffer.length, buffer };
 }
 
@@ -102,13 +100,26 @@ describe('ResumeService', () => {
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
 
-    const fakePdf = Buffer.from('not really a pdf');
+    const fakePdf = Buffer.from('%PDF-1.7 fake content without structure');
     await expect(
       service.uploadResume(candidateId, {
         fileName: 'fake.pdf',
         mimeType: PDF_MIME,
         fileSize: fakePdf.length,
         buffer: fakePdf,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    const fakeDocx = Buffer.concat([
+      Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+      Buffer.from('[Content_Types].xml word/document.xml'),
+    ]);
+    await expect(
+      service.uploadResume(candidateId, {
+        fileName: 'fake.docx',
+        mimeType: DOCX_MIME,
+        fileSize: fakeDocx.length,
+        buffer: fakeDocx,
       }),
     ).rejects.toMatchObject({ statusCode: 400 });
 
@@ -190,5 +201,56 @@ describe('ResumeService', () => {
 
     const uploaded = await service.uploadResume(randomUUID(), makePdf('ok.pdf'));
     expect(uploaded.isCurrent).toBe(true);
+  });
+
+  it('promotes the most recent remaining resume when deleting the active resume', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, files } = createHarness();
+      const candidateId = randomUUID();
+
+      vi.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+      const oldest = await service.uploadResume(candidateId, makePdf('oldest.pdf', '1'));
+      vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+      const latestBackup = await service.uploadResume(candidateId, makePdf('backup.pdf', '2'));
+      vi.setSystemTime(new Date('2026-12-03T10:00:00.000Z'));
+      const current = await service.uploadResume(candidateId, makePdf('current.pdf', '3'));
+
+      await service.deleteResume(candidateId, current.id);
+
+      const list = await service.listResumes(candidateId);
+      expect(list.totalCount).toBe(2);
+      expect(list.currentResume?.id).toBe(latestBackup.id);
+      expect(list.resumes.filter((r) => r.isCurrent)).toHaveLength(1);
+      expect(list.resumes.find((r) => r.id === oldest.id)?.isCurrent).toBe(false);
+      expect(files.size).toBe(2);
+
+      // Deleting the last two resumes eventually leaves no current resume
+      await service.deleteResume(candidateId, oldest.id);
+      expect((await service.listResumes(candidateId)).currentResume?.id).toBe(latestBackup.id);
+      await service.deleteResume(candidateId, latestBackup.id);
+      const empty = await service.listResumes(candidateId);
+      expect(empty.totalCount).toBe(0);
+      expect(empty.currentResume).toBeNull();
+      expect(files.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the active resume unchanged when deleting an inactive resume', async () => {
+    const { service, files } = createHarness();
+    const candidateId = randomUUID();
+
+    const inactive = await service.uploadResume(candidateId, makePdf('old.pdf', '1'));
+    const active = await service.uploadResume(candidateId, makePdf('active.pdf', '2'));
+
+    await service.deleteResume(candidateId, inactive.id);
+
+    const list = await service.listResumes(candidateId);
+    expect(list.totalCount).toBe(1);
+    expect(list.currentResume?.id).toBe(active.id);
+    expect(list.resumes[0]?.isCurrent).toBe(true);
+    expect(files.size).toBe(1);
   });
 });

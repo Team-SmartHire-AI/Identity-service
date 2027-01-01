@@ -139,11 +139,11 @@ export class ResumeService implements IResumeService {
   }
 
   public async deleteResume(candidateId: string, resumeId: string): Promise<void> {
-    const deleted = await this.resumeRepository.deleteByIdAndCandidate(resumeId, candidateId);
-    if (!deleted) {
+    const result = await this.resumeRepository.deleteByIdAndCandidate(resumeId, candidateId);
+    if (!result) {
       throw AppError.notFound(RESPONSE_MESSAGES.RESUME_NOT_FOUND);
     }
-    await this.safeDeleteFile(deleted.fileUrl);
+    await this.safeDeleteFile(result.deleted.fileUrl);
   }
 
   public async getResumeForDownload(
@@ -158,7 +158,16 @@ export class ResumeService implements IResumeService {
       throw AppError.forbidden(RESPONSE_MESSAGES.RESUME_DOWNLOAD_BLOCKED);
     }
 
-    const stream = await this.fileStorage.getReadStream(record.fileUrl);
+    let stream: NodeJS.ReadableStream;
+    try {
+      stream = await this.fileStorage.getReadStream(record.fileUrl);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw AppError.notFound(RESPONSE_MESSAGES.RESUME_NOT_FOUND);
+      }
+      throw error;
+    }
+
     return {
       resume: ResumeMapper.toDto(record),
       stream,

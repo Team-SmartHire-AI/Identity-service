@@ -8,6 +8,7 @@ import type {
 } from '../../models/resume.model.js';
 import type {
   CreateResumeResult,
+  DeleteResumeResult,
   IResumeRepository,
   ReplaceResumeResult,
 } from '../interfaces/resume.repository.interface.js';
@@ -197,7 +198,7 @@ export class DrizzleResumeRepository implements IResumeRepository {
   public async deleteByIdAndCandidate(
     resumeId: string,
     candidateId: string,
-  ): Promise<ResumeRecord | null> {
+  ): Promise<DeleteResumeResult | null> {
     return this.db.transaction(async (tx) => {
       await tx.select({ id: users.id }).from(users).where(eq(users.id, candidateId)).for('update');
 
@@ -208,7 +209,39 @@ export class DrizzleResumeRepository implements IResumeRepository {
         )
         .returning();
 
-      return deleted ?? null;
+      if (!deleted) {
+        return null;
+      }
+
+      let promotedResume: ResumeRecord | null = null;
+      if (deleted.isCurrent) {
+        const [replacement] = await tx
+          .select()
+          .from(candidateResumes)
+          .where(eq(candidateResumes.candidateId, candidateId))
+          .orderBy(
+            desc(candidateResumes.uploadedAt),
+            desc(candidateResumes.createdAt),
+            desc(candidateResumes.id),
+          )
+          .limit(1);
+
+        if (replacement) {
+          const [promoted] = await tx
+            .update(candidateResumes)
+            .set({ isCurrent: true, updatedAt: new Date() })
+            .where(
+              and(
+                eq(candidateResumes.id, replacement.id),
+                eq(candidateResumes.candidateId, candidateId),
+              ),
+            )
+            .returning();
+          promotedResume = promoted ?? null;
+        }
+      }
+
+      return { deleted, promotedResume };
     });
   }
 }

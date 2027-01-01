@@ -11,19 +11,17 @@ import { LocalFileStorageService } from '../../src/services/local-file-storage.s
 import { InMemoryRefreshTokenRepository } from '../repositories/in-memory-refresh-token.repository.js';
 import { InMemoryResumeRepository } from '../repositories/in-memory-resume.repository.js';
 import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
+import { createValidDocxFixture, createValidPdfFixture } from '../helpers/resume-fixtures.js';
 
 const PDF_MIME = 'application/pdf';
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 function pdfBuffer(label = 'cv'): Buffer {
-  return Buffer.from(`%PDF-1.7\n${label}`);
+  return createValidPdfFixture(label);
 }
 
 function docxBuffer(label = 'cv'): Buffer {
-  return Buffer.concat([
-    Buffer.from([0x50, 0x4b, 0x03, 0x04]),
-    Buffer.from(`[Content_Types].xml word/document.xml ${label}`),
-  ]);
+  return createValidDocxFixture(label);
 }
 
 test('resume workflow enforces validation, max 5 limit, atomic replace, headers, and candidate isolation', async ({
@@ -129,10 +127,29 @@ test('resume workflow enforces validation, max 5 limit, atomic replace, headers,
     const fakePdfRes = await request.post(resumesUrl, {
       headers: authA,
       multipart: {
-        file: { name: 'fake.pdf', mimeType: PDF_MIME, buffer: Buffer.from('not a pdf') },
+        file: {
+          name: 'fake.pdf',
+          mimeType: PDF_MIME,
+          buffer: Buffer.from('%PDF-1.7 fake header only'),
+        },
       },
     });
     expect(fakePdfRes.status()).toBe(400);
+
+    const fakeDocxRes = await request.post(resumesUrl, {
+      headers: authA,
+      multipart: {
+        file: {
+          name: 'fake.docx',
+          mimeType: DOCX_MIME,
+          buffer: Buffer.concat([
+            Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+            Buffer.from('[Content_Types].xml word/document.xml'),
+          ]),
+        },
+      },
+    });
+    expect(fakeDocxRes.status()).toBe(400);
 
     const oversizedRes = await request.post(resumesUrl, {
       headers: authA,
@@ -186,8 +203,8 @@ test('resume workflow enforces validation, max 5 limit, atomic replace, headers,
       headers: authA,
     });
     expect(downloadRes.status()).toBe(200);
-    expect(downloadRes.headers()['content-disposition']).toContain(
-      'attachment; filename="updated.docx"',
+    expect(downloadRes.headers()['content-disposition']).toMatch(
+      /attachment;\s*filename="?updated\.docx"?/,
     );
     expect(downloadRes.headers()['x-content-type-options']).toBe('nosniff');
     expect(downloadRes.headers()['cache-control']).toContain('no-store');
@@ -231,18 +248,32 @@ test('resume workflow enforces validation, max 5 limit, atomic replace, headers,
     });
     expect(sixthRes.status()).toBe(409);
 
-    // 10. Activate an earlier resume and delete a resume
+    // 10. Activate an earlier resume, delete an inactive resume, then delete the active resume
     const activateRes = await request.patch(`${resumesUrl}/${secondId}/activate`, {
       headers: authA,
     });
     expect(activateRes.status()).toBe(200);
     expect((await activateRes.json()).data.resume.isCurrent).toBe(true);
 
-    const deleteRes = await request.delete(`${resumesUrl}/${replaced.id}`, { headers: authA });
-    expect(deleteRes.status()).toBe(200);
+    // Deleting an inactive resume keeps the active resume unchanged
+    const deleteInactiveRes = await request.delete(`${resumesUrl}/${replaced.id}`, {
+      headers: authA,
+    });
+    expect(deleteInactiveRes.status()).toBe(200);
+    const afterInactiveDelete = await (await request.get(resumesUrl, { headers: authA })).json();
+    expect(afterInactiveDelete.data.totalCount).toBe(4);
+    expect(afterInactiveDelete.data.currentResume.id).toBe(secondId);
+
+    // Deleting the active resume promotes another remaining resume automatically
+    const deleteActiveRes = await request.delete(`${resumesUrl}/${secondId}`, { headers: authA });
+    expect(deleteActiveRes.status()).toBe(200);
     const finalList = await (await request.get(resumesUrl, { headers: authA })).json();
-    expect(finalList.data.totalCount).toBe(4);
-    expect(finalList.data.currentResume.id).toBe(secondId);
+    expect(finalList.data.totalCount).toBe(3);
+    expect(finalList.data.currentResume).not.toBeNull();
+    expect(finalList.data.currentResume.id).not.toBe(secondId);
+    expect(
+      finalList.data.resumes.filter((item: { isCurrent: boolean }) => item.isCurrent),
+    ).toHaveLength(1);
   } finally {
     server.close();
     await rm(tempDir, { recursive: true, force: true });

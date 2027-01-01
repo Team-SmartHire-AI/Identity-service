@@ -1,4 +1,6 @@
+import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
+import { logger } from '../config/logger.js';
 import { HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index.js';
 import type { AuthUserDto } from '../dtos/auth.dto.js';
 import type { UploadedResumeFile } from '../dtos/resume.dto.js';
@@ -76,13 +78,85 @@ export class ResumeController implements IResumeController {
     const { resumeId } = req.params as { resumeId: string };
     const { resume, stream } = await this.resumeService.getResumeForDownload(candidateId, resumeId);
 
-    res.set({
-      'Content-Type': resume.mimeType,
-      'Content-Disposition': `attachment; filename="${resume.fileName}"`,
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'no-store',
-    });
+    let clientDisconnected = false;
+    const onClose = (): void => {
+      if (!res.writableEnded) {
+        clientDisconnected = true;
+      }
+    };
+    res.once('close', onClose);
 
-    stream.pipe(res);
+    // Ensure the underlying file stream is destroyed if the client disconnects
+    // before the first chunk is read.
+    const destroySource = (): void => {
+      if ('destroy' in stream && typeof stream.destroy === 'function') {
+        stream.destroy();
+      }
+    };
+
+    try {
+      const iterator = stream[Symbol.asyncIterator]();
+      const first = await iterator.next();
+
+      if (clientDisconnected) {
+        await iterator.return?.();
+        destroySource();
+        return;
+      }
+
+      // Use Express's standards-compliant formatter (RFC 5987 filename* + ASCII fallback)
+      // before setting our verified MIME type and security headers.
+      res.attachment(resume.fileName);
+      res.set({
+        'Content-Type': resume.mimeType,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      });
+
+      if (first.done) {
+        res.end();
+        return;
+      }
+
+      async function* remainingChunks(): AsyncGenerator<Buffer | string> {
+        try {
+          yield first.value as Buffer | string;
+          while (true) {
+            const nextChunk = await iterator.next();
+            if (nextChunk.done) {
+              break;
+            }
+            yield nextChunk.value as Buffer | string;
+          }
+        } finally {
+          await iterator.return?.();
+          destroySource();
+        }
+      }
+
+      await pipeline(remainingChunks(), res);
+    } catch (error) {
+      destroySource();
+      const code = (error as NodeJS.ErrnoException).code;
+      if (clientDisconnected || req.aborted || code === 'ERR_STREAM_PREMATURE_CLOSE') {
+        logger.debug({ resumeId }, 'Client disconnected during resume download');
+        return;
+      }
+
+      if (!res.headersSent) {
+        if (code === 'ENOENT') {
+          throw AppError.notFound(RESPONSE_MESSAGES.RESUME_NOT_FOUND);
+        }
+        logger.error({ err: error, resumeId }, 'Failed to stream resume download');
+        throw AppError.internal(RESPONSE_MESSAGES.INTERNAL_SERVER_ERROR);
+      }
+
+      logger.error({ err: error, resumeId }, 'Resume download stream failed after headers sent');
+      if (!res.destroyed) {
+        res.destroy();
+      }
+    } finally {
+      res.off('close', onClose);
+    }
   };
 }

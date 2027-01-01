@@ -6,6 +6,7 @@ import type {
 } from '../../src/models/resume.model.js';
 import type {
   CreateResumeResult,
+  DeleteResumeResult,
   IResumeRepository,
   ReplaceResumeResult,
 } from '../../src/repositories/interfaces/resume.repository.interface.js';
@@ -135,14 +136,39 @@ export class InMemoryResumeRepository implements IResumeRepository {
   public async deleteByIdAndCandidate(
     resumeId: string,
     candidateId: string,
-  ): Promise<ResumeRecord | null> {
+  ): Promise<DeleteResumeResult | null> {
     const target = this.records.get(resumeId);
     if (!target || target.candidateId !== candidateId) {
       return null;
     }
 
+    const deleted = this.clone(target);
     this.records.delete(resumeId);
-    return this.clone(target);
+
+    let promotedResume: ResumeRecord | null = null;
+    if (deleted.isCurrent) {
+      const [replacement] = [...this.records.values()]
+        .filter((record) => record.candidateId === candidateId)
+        .sort((a, b) => {
+          const uploadedDiff = b.uploadedAt.getTime() - a.uploadedAt.getTime();
+          if (uploadedDiff !== 0) return uploadedDiff;
+          const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+          if (createdDiff !== 0) return createdDiff;
+          return b.id.localeCompare(a.id);
+        });
+
+      if (replacement) {
+        const promoted: ResumeRecord = {
+          ...replacement,
+          isCurrent: true,
+          updatedAt: new Date(),
+        };
+        this.records.set(promoted.id, promoted);
+        promotedResume = this.clone(promoted);
+      }
+    }
+
+    return { deleted, promotedResume };
   }
 
   // Test helper to simulate malware scan updates.

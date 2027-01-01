@@ -1,9 +1,16 @@
-import { Router, type RequestHandler } from 'express';
-import { API_ROUTES } from '../constants/index.js';
+import { Router, type RequestHandler, type Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { API_ROUTES, RESPONSE_MESSAGES, RESUME_UPLOAD_LIMITS } from '../constants/index.js';
 import type { IResumeController } from '../controllers/interfaces/resume.controller.interface.js';
+import type { AuthUserDto } from '../dtos/auth.dto.js';
 import { resumeUploadMiddleware } from '../middlewares/resume-upload.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { resumeIdParamsSchema } from '../validators/resume.validator.js';
+
+function getCandidateRateLimitKey(res: Response): string {
+  const user = res.locals.user as AuthUserDto | undefined;
+  return user?.id ? `candidate:${user.id}` : 'candidate:unknown';
+}
 
 export function createResumeRouter(
   resumeController: IResumeController,
@@ -12,11 +19,40 @@ export function createResumeRouter(
   const router = Router();
   router.use(candidateGuard);
 
+  const sharedLimitOptions = {
+    windowMs: RESUME_UPLOAD_LIMITS.WINDOW_MS,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: RESPONSE_MESSAGES.RESUME_UPLOAD_RATE_LIMITED,
+    },
+  } as const;
+
+  const uploadIpRateLimiter = rateLimit({
+    ...sharedLimitOptions,
+    limit: RESUME_UPLOAD_LIMITS.PER_IP,
+  });
+
+  const uploadCandidateRateLimiter = rateLimit({
+    ...sharedLimitOptions,
+    limit: RESUME_UPLOAD_LIMITS.PER_CANDIDATE,
+    keyGenerator: (_req, res) => getCandidateRateLimitKey(res),
+  });
+
   router.get(API_ROUTES.RESUME_RULES, resumeController.getRules);
   router.get('/', resumeController.listResumes);
-  router.post('/', resumeUploadMiddleware, resumeController.uploadResume);
+  router.post(
+    '/',
+    uploadIpRateLimiter,
+    uploadCandidateRateLimiter,
+    resumeUploadMiddleware,
+    resumeController.uploadResume,
+  );
   router.put(
     API_ROUTES.RESUME_BY_ID,
+    uploadIpRateLimiter,
+    uploadCandidateRateLimiter,
     validate({ params: resumeIdParamsSchema }),
     resumeUploadMiddleware,
     resumeController.replaceResume,
