@@ -1,5 +1,5 @@
-import type { OtpPurpose } from '../models/otp.model.js';
-import type { UserRole, UserStatus } from '../models/user.model.js';
+import type { OtpPurpose } from '../models/otp.model';
+import type { UserRole, UserStatus } from '../models/user.model';
 
 export interface RegisterRequestDto {
   fullName: string;

@@ -1,15 +1,12 @@
 import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
-import type { Database } from '../../db/index.js';
-import { refreshTokens, users } from '../../db/schema/index.js';
-import type {
-  CreateRefreshTokenInput,
-  RefreshTokenRecord,
-} from '../../models/refresh-token.model.js';
+import type { Database } from '../../db/index';
+import { refreshTokens, users } from '../../db/schema/index';
+import type { CreateRefreshTokenInput, RefreshTokenRecord } from '../../models/refresh-token.model';
 import type {
   CreateLoginSessionInput,
   IRefreshTokenRepository,
   RotateRefreshTokenInput,
-} from '../interfaces/refresh-token.repository.interface.js';
+} from '../interfaces/refresh-token.repository.interface';
 
 export class DrizzleRefreshTokenRepository implements IRefreshTokenRepository {
   constructor(private readonly db: Database) {}

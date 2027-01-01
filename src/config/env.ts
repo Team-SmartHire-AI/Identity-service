@@ -1,4 +1,4 @@
-import { API_ROUTES } from '../constants/routes.constants.js';
+import { API_ROUTES } from '../constants/routes.constants';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 

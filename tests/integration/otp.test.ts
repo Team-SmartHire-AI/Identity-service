@@ -7,18 +7,13 @@ import {
   test,
 } from '@playwright/test';
 import type { Express } from 'express';
-import { createApp } from '../../src/app.js';
-import { env } from '../../src/config/env.js';
-import {
-  API_ROUTES,
-  ERROR_CODES,
-  HTTP_STATUS,
-  RESPONSE_MESSAGES,
-} from '../../src/constants/index.js';
-import { createContainer } from '../../src/container.js';
-import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository.js';
-import { InMemoryUserRepository } from '../repositories/in-memory-user.repository.js';
-import { hashOtp } from '../../src/utils/otp.util.js';
+import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
+import { API_ROUTES, ERROR_CODES, HTTP_STATUS, RESPONSE_MESSAGES } from '../../src/constants/index';
+import { createContainer } from '../../src/container';
+import { InMemoryOtpRepository } from '../repositories/in-memory-otp.repository';
+import { InMemoryUserRepository } from '../repositories/in-memory-user.repository';
+import { hashOtp } from '../../src/utils/otp.util';
 
 const RECRUITER_REGISTER_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_RECRUITER_REGISTER}`;
 const VERIFY_OTP_PATH = `${API_ROUTES.API_V1_PREFIX}${API_ROUTES.AUTH_PREFIX}${API_ROUTES.AUTH_VERIFY_OTP}`;

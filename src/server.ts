@@ -1,10 +1,10 @@
 import { createServer, type Server } from 'node:http';
-import { createApp } from './app.js';
-import { env } from './config/env.js';
-import { logger } from './config/logger.js';
-import { closePostgresPool } from './config/postgres.js';
-import { closeRabbitMq, connectRabbitMq } from './config/rabbitmq.js';
-import { APP_LIMITS, LOG_MESSAGES } from './constants/index.js';
+import { createApp } from './app';
+import { env } from './config/env';
+import { logger } from './config/logger';
+import { closePostgresPool } from './config/postgres';
+import { closeRabbitMq, connectRabbitMq } from './config/rabbitmq';
+import { APP_LIMITS, LOG_MESSAGES } from './constants/index';
 
 const app = createApp();
 const server: Server = createServer(app);

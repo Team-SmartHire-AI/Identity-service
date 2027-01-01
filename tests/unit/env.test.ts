@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from '../../src/config/env.js';
+import { parseEnv } from '../../src/config/env';
 
 const baseValidEnv: NodeJS.ProcessEnv = {
   NODE_ENV: 'production',
