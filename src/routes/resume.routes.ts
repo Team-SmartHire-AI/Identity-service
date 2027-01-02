@@ -2,13 +2,13 @@ import { Router, type RequestHandler, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { API_ROUTES, RESPONSE_MESSAGES, RESUME_UPLOAD_LIMITS } from '../constants/index';
 import type { IResumeController } from '../controllers/interfaces/resume.controller.interface';
-import type { AuthUserDto } from '../dtos/auth.dto';
+import type { CandidateSummary } from '../services/interfaces/candidate/candidate-account.service.interface';
 import { resumeUploadMiddleware } from '../middlewares/resume-upload.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { resumeIdParamsSchema } from '../validators/resume.validator';
 
 function getCandidateRateLimitKey(res: Response): string {
-  const user = res.locals.user as AuthUserDto | undefined;
+  const user = res.locals.user as CandidateSummary | undefined;
   return user?.id ? `candidate:${user.id}` : 'candidate:unknown';
 }
 

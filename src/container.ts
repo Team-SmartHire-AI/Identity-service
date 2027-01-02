@@ -247,7 +247,7 @@ export function createContainer(
     overrides.candidateAccountService ??
     new CandidateAccountService(tokenService, candidateAccountRepository);
   const candidateAccountController =
-    overrides.candidateAccountController ?? new CandidateAccountController(candidateAccountService);
+    overrides.candidateAccountController ?? new CandidateAccountController();
 
   const resumeRepository = overrides.resumeRepository ?? new DrizzleResumeRepository(db);
   const fileStorageService =
@@ -257,7 +257,7 @@ export function createContainer(
     overrides.resumeService ??
     new ResumeService(resumeRepository, fileStorageService, resumeEventPublisher);
   const resumeController = overrides.resumeController ?? new ResumeController(resumeService);
-  const candidateGuard = overrides.candidateGuard ?? requireCandidate(tokenService, userRepository);
+  const candidateGuard = overrides.candidateGuard ?? requireCandidate(candidateAccountService);
   return {
     candidateAccountRepository,
     candidateAccountService,

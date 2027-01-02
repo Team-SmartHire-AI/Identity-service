@@ -28,7 +28,7 @@ export class CandidateAccountService implements ICandidateAccountService {
       throw AppError.unauthorized(RESPONSE_MESSAGES.SESSION_EXPIRED);
     }
     if (account.role !== 'CANDIDATE' || account.status !== 'ACTIVE') {
-      throw AppError.forbidden('Active candidate required');
+      throw AppError.forbidden(RESPONSE_MESSAGES.CANDIDATE_REQUIRED);
     }
     const { id, name, role, status } = account;
     return { id, name, role, status };

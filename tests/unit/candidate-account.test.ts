@@ -33,6 +33,7 @@ it('reads only the token subject and returns only the public account fields', as
     role: account.role,
     status: account.status,
   });
+  expect(findByUserId).toHaveBeenCalledTimes(1);
   expect(findByUserId).toHaveBeenCalledWith(account.id);
 });
 

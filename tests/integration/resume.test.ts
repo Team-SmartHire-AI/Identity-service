@@ -45,6 +45,7 @@ test('resume workflow enforces validation, max 5 limit, atomic replace, headers,
 
   const container = createContainer({
     userRepository: users,
+    candidateAccountRepository: { findByUserId: (id) => users.findById(id) },
     refreshTokenRepository: refreshTokens,
     resumeRepository: resumeRepo,
     fileStorageService: new LocalFileStorageService(tempDir),

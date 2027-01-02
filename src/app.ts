@@ -48,6 +48,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.authController,
       container.adminGuard,
       container.candidateAccountController,
+      container.candidateGuard,
       container.googleController,
       container.githubController,
       container.adminProfileController,
@@ -55,7 +56,6 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.organizationProfileController,
       container.recruiterGuard,
       container.resumeController,
-      container.candidateGuard,
     ),
   );
 
