@@ -17,7 +17,6 @@ export const API_ROUTES = {
   ADMIN_COMPANY_STATUS: '/companies/:companyId/status',
   ORGANIZATION_PREFIX: '/organization',
   ORGANIZATION_PROFILE: '/profile',
-  CANDIDATE_PREFIX: '/candidate',
   CANDIDATE_PROFILE: '/profile',
   AUTH_GOOGLE: '/google',
   AUTH_GOOGLE_CALLBACK: '/google/callback',

@@ -63,7 +63,6 @@ export const RESPONSE_MESSAGES = {
   INTERNAL_SERVER_ERROR: 'Internal server error',
   GOOGLE_AUTH_UNAVAILABLE: 'Google sign-in is unavailable',
   GITHUB_AUTH_UNAVAILABLE: 'GitHub sign-in is unavailable',
-  CANDIDATE_REQUIRED: 'Active candidate access required',
   RESUME_RULES_RETRIEVED: 'Resume upload rules retrieved successfully',
   RESUMES_RETRIEVED: 'Resumes retrieved successfully',
   RESUME_UPLOADED: 'Resume uploaded successfully',
