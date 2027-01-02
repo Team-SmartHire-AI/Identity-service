@@ -1,3 +1,4 @@
+import { createCandidateRouter } from './candidate/candidate.routes';
 import { createAdminRouter } from './admin.routes';
 import { createAdminCompanyRouter } from './admin/admin-company.routes';
 import { createAdminProfileRouter } from './admin/admin-profile.routes';
@@ -18,6 +19,8 @@ import { createResumeRouter } from './resume.routes';
 export function createApiRouter(
   authController: IAuthController,
   adminGuard: RequestHandler,
+  candidateAccountController: AppContainer['candidateAccountController'],
+  candidateGuard: RequestHandler,
   google?: AppContainer['googleController'],
   github?: AppContainer['githubController'],
   adminProfileController?: IAdminProfileController,
@@ -25,11 +28,15 @@ export function createApiRouter(
   organizationProfileController?: IOrganizationProfileController,
   recruiterGuard?: RequestHandler,
   resumeController?: IResumeController,
-  candidateGuard?: RequestHandler,
 ): Router {
   const router = Router();
 
   router.use(API_ROUTES.AUTH_PREFIX, createAuthRouter(authController));
+  router.use(
+    API_ROUTES.CANDIDATE_PREFIX,
+    candidateGuard,
+    createCandidateRouter(candidateAccountController),
+  );
   router.use(API_ROUTES.ADMIN_PREFIX, createAdminRouter(authController, adminGuard));
   if (adminProfileController) {
     router.use(
@@ -52,7 +59,7 @@ export function createApiRouter(
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));
   router.use(API_ROUTES.AUTH_PREFIX, createGithubRouter(github));
 
-  if (resumeController && candidateGuard) {
+  if (resumeController) {
     router.use(API_ROUTES.RESUMES_PREFIX, createResumeRouter(resumeController, candidateGuard));
   }
 

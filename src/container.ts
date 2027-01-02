@@ -1,3 +1,8 @@
+import { CandidateAccountController } from './controllers/candidate/candidate-account.controller';
+import { DrizzleCandidateAccountRepository } from './repositories/implementations/candidate/drizzle-candidate-account.repository';
+import type { ICandidateAccountRepository } from './repositories/interfaces/candidate/candidate-account.repository.interface';
+import { CandidateAccountService } from './services/candidate-account.service';
+import type { ICandidateAccountService } from './services/interfaces/candidate/candidate-account.service.interface';
 import { AdminLoginService, type IAdminLoginService } from './services/admin-login.service';
 import {
   AdminAuthorizationService,
@@ -86,6 +91,9 @@ import { RabbitMqResumeEventPublisher } from './services/rabbitmq-resume-event.p
 import { ResumeService } from './services/resume.service';
 
 export interface AppContainer {
+  candidateAccountRepository: ICandidateAccountRepository;
+  candidateAccountService: ICandidateAccountService;
+  candidateAccountController: Pick<CandidateAccountController, 'me'>;
   sessions: ILoginSessionService;
   adminLogin: IAdminLoginService;
   adminAuthorization: IAdminAuthorizationService;
@@ -232,6 +240,15 @@ export function createContainer(
   const organizationProfileController =
     overrides.organizationProfileController ??
     new OrganizationProfileController(organizationProfileService);
+
+  const candidateAccountRepository =
+    overrides.candidateAccountRepository ?? new DrizzleCandidateAccountRepository(db);
+  const candidateAccountService =
+    overrides.candidateAccountService ??
+    new CandidateAccountService(tokenService, candidateAccountRepository);
+  const candidateAccountController =
+    overrides.candidateAccountController ?? new CandidateAccountController();
+
   const resumeRepository = overrides.resumeRepository ?? new DrizzleResumeRepository(db);
   const fileStorageService =
     overrides.fileStorageService ?? new LocalFileStorageService(RESUME_CONFIG.STORAGE_DIR);
@@ -240,8 +257,11 @@ export function createContainer(
     overrides.resumeService ??
     new ResumeService(resumeRepository, fileStorageService, resumeEventPublisher);
   const resumeController = overrides.resumeController ?? new ResumeController(resumeService);
-  const candidateGuard = overrides.candidateGuard ?? requireCandidate(tokenService, userRepository);
+  const candidateGuard = overrides.candidateGuard ?? requireCandidate(candidateAccountService);
   return {
+    candidateAccountRepository,
+    candidateAccountService,
+    candidateAccountController,
     sessions,
     adminLogin,
     adminAuthorization,

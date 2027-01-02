@@ -29,6 +29,7 @@ export function createApp(container: AppContainer = createContainer()): Express 
     [
       API_ROUTES.AUTH_PREFIX,
       API_ROUTES.ADMIN_PREFIX,
+      API_ROUTES.CANDIDATE_PREFIX,
       API_ROUTES.ORGANIZATION_PREFIX,
       API_ROUTES.RESUMES_PREFIX,
     ].map((prefix) => API_ROUTES.API_V1_PREFIX + prefix),
@@ -46,6 +47,8 @@ export function createApp(container: AppContainer = createContainer()): Express 
     createApiRouter(
       container.authController,
       container.adminGuard,
+      container.candidateAccountController,
+      container.candidateGuard,
       container.googleController,
       container.githubController,
       container.adminProfileController,
@@ -53,7 +56,6 @@ export function createApp(container: AppContainer = createContainer()): Express 
       container.organizationProfileController,
       container.recruiterGuard,
       container.resumeController,
-      container.candidateGuard,
     ),
   );
 

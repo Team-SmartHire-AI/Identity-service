@@ -2,7 +2,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
 import { logger } from '../config/logger';
 import { HTTP_STATUS, RESPONSE_MESSAGES } from '../constants/index';
-import type { AuthUserDto } from '../dtos/auth.dto';
+import type { CandidateSummary } from '../services/interfaces/candidate/candidate-account.service.interface';
 import type { UploadedResumeFile } from '../dtos/resume.dto';
 import { AppError } from '../errors/app.error';
 import type { IResumeService } from '../services/interfaces/resume.service.interface';
@@ -10,7 +10,7 @@ import { sendSuccess } from '../utils/api-response';
 import type { IResumeController } from './interfaces/resume.controller.interface';
 
 function getAuthenticatedCandidateId(res: Response): string {
-  const user = res.locals.user as AuthUserDto | undefined;
+  const user = res.locals.user as CandidateSummary | undefined;
   if (!user?.id) {
     throw AppError.unauthorized(RESPONSE_MESSAGES.AUTHENTICATION_REQUIRED);
   }

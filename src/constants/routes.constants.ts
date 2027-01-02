@@ -7,6 +7,8 @@ export const API_ROUTES = {
   AUTH_RECRUITER_REGISTER: '/recruiter-register',
   AUTH_VERIFY_OTP: '/verify-otp',
   AUTH_RESEND_OTP: '/resend-otp',
+  CANDIDATE_PREFIX: '/candidate',
+  CANDIDATE_ME: '/me',
   ADMIN_PREFIX: '/admin',
   ADMIN_ME: '/me',
   ADMIN_PROFILE: '/profile',
