@@ -9,24 +9,8 @@ import type {
   OrganizationProfile,
   UpdateOrganizationProfileInput,
 } from '../../../models/organization-profile.model';
+import { hasPostgresErrorCode } from '../../../utils/postgres-error.util';
 import type { IOrganizationProfileRepository } from '../../interfaces/organization/organization-profile.repository.interface';
-
-interface PostgresDriverError {
-  code?: string;
-  cause?: unknown;
-}
-
-function hasPostgresErrorCode(error: unknown, targetCode: string): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
-    const candidate = current as PostgresDriverError;
-    if (candidate.code === targetCode) {
-      return true;
-    }
-    current = candidate.cause;
-  }
-  return false;
-}
 
 export class DrizzleOrganizationProfileRepository implements IOrganizationProfileRepository {
   constructor(private readonly db: Database) {}

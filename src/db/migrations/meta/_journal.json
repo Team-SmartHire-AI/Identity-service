@@ -92,6 +92,13 @@
       "when": 1798713604371,
       "tag": "0012_bent_lady_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798813246638,
+      "tag": "0013_steady_human_torch",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,9 @@ import { sendSuccess } from '../../utils/api-response';
 
 export class CandidateAccountController {
   readonly me: RequestHandler = (_req, res) => {
-    const user: CandidateSummary = res.locals.user;
-    sendSuccess(res, HTTP_STATUS.OK, 'Candidate account retrieved', { user });
+    const { id, name, role, status } = res.locals.user as CandidateSummary;
+    sendSuccess(res, HTTP_STATUS.OK, 'Candidate account retrieved', {
+      user: { id, name, role, status },
+    });
   };
 }
