@@ -99,6 +99,13 @@
       "when": 1798813246638,
       "tag": "0013_steady_human_torch",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798817765387,
+      "tag": "0014_thin_wither",
+      "breakpoints": true
     }
   ]
 }

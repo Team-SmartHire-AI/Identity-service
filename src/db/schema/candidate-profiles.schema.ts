@@ -1,4 +1,4 @@
-import { date, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import { date, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { users } from './users.schema.js';
 
 export const candidateProfiles = pgTable('candidate_profiles', {
@@ -15,6 +15,7 @@ export const candidateProfiles = pgTable('candidate_profiles', {
   linkedinUrl: varchar('linkedin_url', { length: 300 }),
   githubUrl: varchar('github_url', { length: 300 }),
   about: text('about'),
+  skills: jsonb('skills').$type<string[]>().default([]).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .defaultNow()

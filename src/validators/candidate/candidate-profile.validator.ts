@@ -8,6 +8,9 @@ export const CANDIDATE_PHONE_MAX_LENGTH = 10;
 export const CANDIDATE_LOCATION_MAX_LENGTH = 120;
 export const CANDIDATE_URL_MAX_LENGTH = 300;
 export const CANDIDATE_ABOUT_MAX_LENGTH = 2000;
+export const CANDIDATE_SKILL_MAX_LENGTH = 50;
+export const CANDIDATE_SKILLS_MAX_COUNT = 30;
+export const CANDIDATE_TIMELINE_TEXT_MAX_LENGTH = 120;
 
 function isValidHttpUrl(value: string): boolean {
   try {
@@ -187,6 +190,36 @@ export const createCandidateProfileBodySchema = z
     linkedinUrl: optionalUrlSchema('LinkedIn URL'),
     githubUrl: optionalUrlSchema('GitHub URL'),
     about: optionalNullableString('About me', CANDIDATE_ABOUT_MAX_LENGTH),
+    skills: z
+      .array(
+        z
+          .string({ error: 'Each skill must be a string' })
+          .refine((value) => value.trim().length > 0, {
+            message: 'Skill cannot be empty or whitespace only',
+          })
+          .transform((value) => value.trim())
+          .refine((value) => value.length <= CANDIDATE_SKILL_MAX_LENGTH, {
+            message: `Skill must not exceed ${CANDIDATE_SKILL_MAX_LENGTH} characters`,
+          }),
+      )
+      .max(CANDIDATE_SKILLS_MAX_COUNT, {
+        message: `You can add at most ${CANDIDATE_SKILLS_MAX_COUNT} skills`,
+      })
+      .superRefine((skills, ctx) => {
+        const seen = new Set<string>();
+        for (const skill of skills) {
+          const normalized = skill.toLowerCase();
+          if (seen.has(normalized)) {
+            ctx.addIssue({
+              code: 'custom',
+              message: `Duplicate skill "${skill}" is not allowed`,
+            });
+            return;
+          }
+          seen.add(normalized);
+        }
+      })
+      .optional(),
   })
   .strict();
 
@@ -195,3 +228,116 @@ export const updateCandidateProfileBodySchema = createCandidateProfileBodySchema
   .refine((payload) => Object.values(payload).some((value) => value !== undefined), {
     message: VALIDATION_MESSAGES.CANDIDATE_UPDATE_EMPTY,
   });
+
+const requiredTrimmedString = (fieldLabel: string, maxLength: number) =>
+  z
+    .string({ error: `${fieldLabel} is required` })
+    .refine((value) => value.trim().length > 0, {
+      message: `${fieldLabel} is required`,
+    })
+    .transform((value) => value.trim())
+    .refine((value) => value.length <= maxLength, {
+      message: `${fieldLabel} must not exceed ${maxLength} characters`,
+    });
+
+const requiredPastIsoDate = (fieldLabel: string) =>
+  z
+    .string({ error: `${fieldLabel} is required` })
+    .refine((value) => value.trim().length > 0, {
+      message: `${fieldLabel} is required`,
+    })
+    .transform((value) => value.trim())
+    .refine((value) => isValidPastIsoDate(value), {
+      message: `${fieldLabel} must be a valid date in YYYY-MM-DD format and not in the future`,
+    });
+
+const optionalPastIsoDate = (fieldLabel: string) =>
+  z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((value, ctx): string | null | undefined => {
+      if (value === undefined || value === null || value === '') return null;
+      if (value.trim().length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${fieldLabel} cannot be whitespace only`,
+        });
+        return z.NEVER;
+      }
+      const trimmed = value.trim();
+      if (!isValidPastIsoDate(trimmed)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${fieldLabel} must be a valid date in YYYY-MM-DD format and not in the future`,
+        });
+        return z.NEVER;
+      }
+      return trimmed;
+    });
+
+function validateTimelineDates(
+  value: { startDate: string; endDate: string | null | undefined; isCurrent: boolean },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.isCurrent) {
+    if (value.endDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: 'End date cannot be set when marked as present',
+      });
+    }
+    return;
+  }
+
+  if (!value.endDate) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endDate'],
+      message: 'End date is required unless marked as present',
+    });
+    return;
+  }
+
+  if (value.endDate < value.startDate) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endDate'],
+      message: 'End date cannot be earlier than start date',
+    });
+  }
+}
+
+export const createCandidateExperienceBodySchema = z
+  .object({
+    companyName: requiredTrimmedString('Company name', CANDIDATE_TIMELINE_TEXT_MAX_LENGTH),
+    jobRole: requiredTrimmedString('Job role', CANDIDATE_TIMELINE_TEXT_MAX_LENGTH),
+    startDate: requiredPastIsoDate('Start date'),
+    endDate: optionalPastIsoDate('End date'),
+    isCurrent: z.boolean().optional().default(false),
+  })
+  .strict()
+  .superRefine(validateTimelineDates);
+
+export const updateCandidateExperienceBodySchema = createCandidateExperienceBodySchema;
+
+export const experienceIdParamsSchema = z.object({
+  experienceId: z.uuid({ message: 'Invalid experience ID' }),
+});
+
+export const createCandidateEducationBodySchema = z
+  .object({
+    institute: requiredTrimmedString('Institute', CANDIDATE_TIMELINE_TEXT_MAX_LENGTH),
+    course: requiredTrimmedString('Course', CANDIDATE_TIMELINE_TEXT_MAX_LENGTH),
+    startDate: requiredPastIsoDate('Start date'),
+    endDate: optionalPastIsoDate('End date'),
+    isCurrent: z.boolean().optional().default(false),
+  })
+  .strict()
+  .superRefine(validateTimelineDates);
+
+export const updateCandidateEducationBodySchema = createCandidateEducationBodySchema;
+
+export const educationIdParamsSchema = z.object({
+  educationId: z.uuid({ message: 'Invalid education ID' }),
+});

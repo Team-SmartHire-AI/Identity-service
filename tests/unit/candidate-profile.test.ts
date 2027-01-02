@@ -5,7 +5,11 @@ import { createContainer } from '../../src/container.js';
 import type { Database } from '../../src/db/index.js';
 import type { UserRecord } from '../../src/db/schema/users.schema.js';
 import type {
+  CandidateEducation,
+  CandidateExperience,
   CandidateProfile,
+  CreateCandidateEducationInput,
+  CreateCandidateExperienceInput,
   CreateCandidateProfileInput,
 } from '../../src/models/candidate-profile.model.js';
 import { DrizzleCandidateProfileRepository } from '../../src/repositories/implementations/candidate/drizzle-candidate-profile.repository.js';
@@ -16,7 +20,14 @@ import type { ITokenService } from '../../src/services/interfaces/token.service.
 
 function createInMemoryCandidateRepo(userRef: UserRecord): ICandidateProfileRepository {
   const store = new Map<string, CandidateProfile>();
+  const experienceStore = new Map<string, CandidateExperience>();
+  const educationStore = new Map<string, CandidateEducation>();
   let seq = 1;
+
+  const listExperiences = (userId: string) =>
+    [...experienceStore.values()].filter((item) => item.userId === userId);
+  const listEducations = (userId: string) =>
+    [...educationStore.values()].filter((item) => item.userId === userId);
 
   return {
     async findByUserId(userId) {
@@ -26,6 +37,8 @@ function createInMemoryCandidateRepo(userRef: UserRecord): ICandidateProfileRepo
         ...existing,
         name: userRef.name,
         email: userRef.email,
+        experiences: listExperiences(userId),
+        educations: listEducations(userId),
       };
     },
     async create(data: CreateCandidateProfileInput) {
@@ -46,6 +59,9 @@ function createInMemoryCandidateRepo(userRef: UserRecord): ICandidateProfileRepo
         linkedinUrl: data.linkedinUrl ?? null,
         githubUrl: data.githubUrl ?? null,
         about: data.about ?? null,
+        skills: data.skills ?? [],
+        experiences: listExperiences(data.userId),
+        educations: listEducations(data.userId),
         createdAt: now,
         updatedAt: now,
       };
@@ -63,10 +79,78 @@ function createInMemoryCandidateRepo(userRef: UserRecord): ICandidateProfileRepo
         ...data,
         name: userRef.name,
         email: userRef.email,
+        experiences: listExperiences(userId),
+        educations: listEducations(userId),
         updatedAt: new Date(),
       };
       store.set(userId, updated);
       return updated;
+    },
+    async createExperience(userId: string, data: CreateCandidateExperienceInput) {
+      const now = new Date();
+      const item: CandidateExperience = {
+        id: `00000000-0000-4000-8000-${String(seq++).padStart(12, '0')}`,
+        userId,
+        companyName: data.companyName,
+        jobRole: data.jobRole,
+        startDate: data.startDate,
+        endDate: data.isCurrent ? null : data.endDate,
+        isCurrent: data.isCurrent,
+        createdAt: now,
+        updatedAt: now,
+      };
+      experienceStore.set(item.id, item);
+      return item;
+    },
+    async updateExperience(userId, experienceId, data) {
+      const existing = experienceStore.get(experienceId);
+      if (!existing || existing.userId !== userId) return null;
+      const updated: CandidateExperience = {
+        ...existing,
+        ...data,
+        endDate: data.isCurrent ? null : data.endDate,
+        updatedAt: new Date(),
+      };
+      experienceStore.set(experienceId, updated);
+      return updated;
+    },
+    async deleteExperience(userId, experienceId) {
+      const existing = experienceStore.get(experienceId);
+      if (!existing || existing.userId !== userId) return false;
+      return experienceStore.delete(experienceId);
+    },
+    async createEducation(userId: string, data: CreateCandidateEducationInput) {
+      const now = new Date();
+      const item: CandidateEducation = {
+        id: `00000000-0000-4000-8000-${String(seq++).padStart(12, '0')}`,
+        userId,
+        institute: data.institute,
+        course: data.course,
+        startDate: data.startDate,
+        endDate: data.isCurrent ? null : data.endDate,
+        isCurrent: data.isCurrent,
+        createdAt: now,
+        updatedAt: now,
+      };
+      educationStore.set(item.id, item);
+      return item;
+    },
+    async updateEducation(userId, educationId, data) {
+      const existing = educationStore.get(educationId);
+      if (!existing || existing.userId !== userId) return null;
+      const updated: CandidateEducation = {
+        ...existing,
+        ...data,
+        endDate: data.isCurrent ? null : data.endDate,
+        updatedAt: new Date(),
+      };
+      educationStore.set(educationId, updated);
+      return updated;
+    },
+    async deleteEducation(userId, educationId) {
+      const existing = educationStore.get(educationId);
+      if (!existing || existing.userId !== userId) return false;
+      return educationStore.delete(educationId);
     },
   };
 }
@@ -349,5 +433,104 @@ describe('Candidate Profile API', () => {
 
     const statuses = [firstRes.status, secondRes.status].sort();
     expect(statuses).toEqual([201, 409]);
+  });
+
+  it('supports skills, experience, and education CRUD with date/present validation', async () => {
+    const candidate = makeUser();
+    const { baseUrl } = setupServer(candidate);
+    const headers = {
+      Authorization: 'Bearer valid-candidate-token',
+      'Content-Type': 'application/json',
+    };
+
+    const createProfileRes = await fetch(baseUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        skills: ['TypeScript', 'React'],
+      }),
+    });
+    expect(createProfileRes.status).toBe(201);
+    const createdBody = (await createProfileRes.json()) as {
+      data: { profile: { skills: string[] } };
+    };
+    expect(createdBody.data.profile.skills).toEqual(['TypeScript', 'React']);
+
+    // Reject both isCurrent: true and endDate set
+    const invalidExpRes = await fetch(`${baseUrl}/experiences`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        companyName: 'Acme Labs',
+        jobRole: 'Software Engineer',
+        startDate: '2024-01-01',
+        endDate: '2025-01-01',
+        isCurrent: true,
+      }),
+    });
+    expect(invalidExpRes.status).toBe(400);
+
+    // Valid experience (Present)
+    const expRes = await fetch(`${baseUrl}/experiences`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        companyName: 'Acme Labs',
+        jobRole: 'Software Engineer',
+        startDate: '2024-01-01',
+        endDate: null,
+        isCurrent: true,
+      }),
+    });
+    expect(expRes.status).toBe(201);
+    const expBody = (await expRes.json()) as {
+      data: { experience: { id: string; isCurrent: boolean; endDate: string | null } };
+    };
+    expect(expBody.data.experience.isCurrent).toBe(true);
+    expect(expBody.data.experience.endDate).toBeNull();
+
+    // Update experience to ended
+    const expUpdateRes = await fetch(`${baseUrl}/experiences/${expBody.data.experience.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        companyName: 'Acme Labs',
+        jobRole: 'Senior Engineer',
+        startDate: '2024-01-01',
+        endDate: '2025-06-01',
+        isCurrent: false,
+      }),
+    });
+    expect(expUpdateRes.status).toBe(200);
+
+    // Valid education
+    const eduRes = await fetch(`${baseUrl}/educations`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        institute: 'CUSAT',
+        course: 'B.Tech CSE',
+        startDate: '2019-08-01',
+        endDate: '2023-05-30',
+        isCurrent: false,
+      }),
+    });
+    expect(eduRes.status).toBe(201);
+    const eduBody = (await eduRes.json()) as {
+      data: { education: { id: string } };
+    };
+
+    // Delete experience and education
+    const delExpRes = await fetch(`${baseUrl}/experiences/${expBody.data.experience.id}`, {
+      method: 'DELETE',
+      headers,
+    });
+    expect(delExpRes.status).toBe(200);
+
+    const delEduRes = await fetch(`${baseUrl}/educations/${eduBody.data.education.id}`, {
+      method: 'DELETE',
+      headers,
+    });
+    expect(delEduRes.status).toBe(200);
   });
 });
