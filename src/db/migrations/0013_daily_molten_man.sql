@@ -1,0 +1,1 @@
+ALTER TABLE "candidate_profiles" DROP COLUMN "open_to_work";

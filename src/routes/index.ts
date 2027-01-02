@@ -1,6 +1,7 @@
 import { createCandidateRouter } from './candidate/candidate.routes';
 import { createAdminRouter } from './admin.routes';
 import { createAdminCompanyRouter } from './admin/admin-company.routes';
+import { createCandidateProfileRouter } from './candidate/candidate-profile.routes';
 import { createAdminProfileRouter } from './admin/admin-profile.routes';
 import { createOrganizationProfileRouter } from './organization/organization-profile.routes';
 import { Router, type RequestHandler } from 'express';
@@ -9,6 +10,7 @@ import { API_ROUTES } from '../constants/index';
 import type { IAdminCompanyController } from '../controllers/interfaces/admin/admin-company.controller.interface';
 import type { IAdminProfileController } from '../controllers/interfaces/admin/admin-profile.controller.interface';
 import type { IAuthController } from '../controllers/interfaces/auth.controller.interface';
+import type { ICandidateProfileController } from '../controllers/interfaces/candidate/candidate-profile.controller.interface';
 import type { IOrganizationProfileController } from '../controllers/interfaces/organization/organization-profile.controller.interface';
 import type { IResumeController } from '../controllers/interfaces/resume.controller.interface';
 import { createAuthRouter } from './auth.routes';
@@ -27,6 +29,7 @@ export function createApiRouter(
   adminCompanyController?: IAdminCompanyController,
   organizationProfileController?: IOrganizationProfileController,
   recruiterGuard?: RequestHandler,
+  candidateProfileController?: ICandidateProfileController,
   resumeController?: IResumeController,
 ): Router {
   const router = Router();
@@ -54,6 +57,12 @@ export function createApiRouter(
     router.use(
       API_ROUTES.ORGANIZATION_PREFIX,
       createOrganizationProfileRouter(organizationProfileController, recruiterGuard),
+    );
+  }
+  if (candidateProfileController && candidateGuard) {
+    router.use(
+      API_ROUTES.CANDIDATE_PREFIX,
+      createCandidateProfileRouter(candidateProfileController, candidateGuard),
     );
   }
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));

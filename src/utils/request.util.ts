@@ -3,7 +3,10 @@ import { RESPONSE_MESSAGES } from '../constants/index';
 import type { AuthUserDto } from '../dtos/auth.dto';
 import { AppError } from '../errors/app.error';
 
-export function getAuthenticatedUserId(res: Response, localsKey: 'admin' | 'recruiter'): string {
+export function getAuthenticatedUserId(
+  res: Response,
+  localsKey: 'admin' | 'recruiter' | 'candidate',
+): string {
   const actor = res.locals[localsKey] as AuthUserDto | undefined;
   if (!actor?.id) {
     throw AppError.unauthorized(RESPONSE_MESSAGES.AUTHENTICATION_REQUIRED);

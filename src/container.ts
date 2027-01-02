@@ -14,22 +14,31 @@ import { AdminCompanyController } from './controllers/admin/admin-company.contro
 import { AdminProfileController } from './controllers/admin/admin-profile.controller';
 import type { IAdminCompanyController } from './controllers/interfaces/admin/admin-company.controller.interface';
 import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface';
+import { CandidateProfileController } from './controllers/candidate/candidate-profile.controller';
+import type { ICandidateProfileController } from './controllers/interfaces/candidate/candidate-profile.controller.interface';
 import { DrizzleAdminCompanyRepository } from './repositories/implementations/admin/drizzle-admin-company.repository';
 import { OrganizationProfileController } from './controllers/organization/organization-profile.controller';
 import type { IOrganizationProfileController } from './controllers/interfaces/organization/organization-profile.controller.interface';
 import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository';
 import type { IAdminCompanyRepository } from './repositories/interfaces/admin/admin-company.repository.interface';
 import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface';
+import { DrizzleCandidateProfileRepository } from './repositories/implementations/candidate/drizzle-candidate-profile.repository';
+import type { ICandidateProfileRepository } from './repositories/interfaces/candidate/candidate-profile.repository.interface';
 import { AdminCompanyService } from './services/admin/admin-company.service';
 import { DrizzleOrganizationProfileRepository } from './repositories/implementations/organization/drizzle-organization-profile.repository';
 import type { IOrganizationProfileRepository } from './repositories/interfaces/organization/organization-profile.repository.interface';
 import { AdminProfileService } from './services/admin/admin-profile.service';
 import type { IAdminCompanyService } from './services/interfaces/admin/admin-company.service.interface';
 import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface';
+import { CandidateProfileService } from './services/candidate/candidate-profile.service';
+import type { ICandidateProfileService } from './services/interfaces/candidate/candidate-profile.service.interface';
 import { OrganizationProfileService } from './services/organization/organization-profile.service';
 import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface';
+import { CandidateAuthorizationService } from './services/candidate-authorization.service';
+import type { ICandidateAuthorizationService } from './services/interfaces/candidate-authorization.service.interface';
 import { RecruiterAuthorizationService } from './services/recruiter-authorization.service';
 import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface';
+import { requireCandidate } from './middlewares/require-candidate.middleware';
 import { requireRecruiter } from './middlewares/require-recruiter.middleware';
 import { DrizzleGithubUserRepository } from './repositories/implementations/drizzle-github-user.repository';
 import { DrizzleGoogleUserRepository } from './repositories/implementations/drizzle-google-user.repository';
@@ -61,7 +70,6 @@ import { db } from './db/index';
 import { DrizzleOtpRepository } from './repositories/implementations/drizzle-otp.repository';
 import { DrizzlePasswordResetTokenRepository } from './repositories/implementations/drizzle-password-reset-token.repository';
 import { DrizzleRefreshTokenRepository } from './repositories/implementations/drizzle-refresh-token.repository';
-
 import type { IPasswordResetTokenRepository } from './repositories/interfaces/password-reset-token.repository.interface';
 import type { IRefreshTokenRepository } from './repositories/interfaces/refresh-token.repository.interface';
 import { DrizzleUserRepository } from './repositories/implementations/drizzle-user.repository';
@@ -80,7 +88,6 @@ import { HmacTokenService } from './services/token.service';
 import { RESUME_CONFIG } from './constants/index';
 import { ResumeController } from './controllers/resume.controller';
 import type { IResumeController } from './controllers/interfaces/resume.controller.interface';
-import { requireCandidate } from './middlewares/require-candidate.middleware';
 import { DrizzleResumeRepository } from './repositories/implementations/drizzle-resume.repository';
 import type { IResumeRepository } from './repositories/interfaces/resume.repository.interface';
 import type { IFileStorageService } from './services/interfaces/file-storage.interface';
@@ -109,6 +116,11 @@ export interface AppContainer {
   organizationProfileRepository: IOrganizationProfileRepository;
   organizationProfileService: IOrganizationProfileService;
   organizationProfileController: IOrganizationProfileController;
+  candidateAuthorization: ICandidateAuthorizationService;
+  candidateGuard: RequestHandler;
+  candidateProfileRepository: ICandidateProfileRepository;
+  candidateProfileService: ICandidateProfileService;
+  candidateProfileController: ICandidateProfileController;
   googleUserRepository: IGoogleUserRepository;
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
@@ -129,7 +141,6 @@ export interface AppContainer {
   authEventPublisher: IAuthEventPublisher;
   authService: IAuthService;
   authController: IAuthController;
-  candidateGuard: RequestHandler;
   resumeRepository: IResumeRepository;
   fileStorageService: IFileStorageService;
   resumeEventPublisher: IResumeEventPublisher;
@@ -240,6 +251,15 @@ export function createContainer(
   const organizationProfileController =
     overrides.organizationProfileController ??
     new OrganizationProfileController(organizationProfileService);
+  const candidateAuthorization =
+    overrides.candidateAuthorization ??
+    new CandidateAuthorizationService(tokenService, userRepository, refreshTokenRepository);
+  const candidateProfileRepository =
+    overrides.candidateProfileRepository ?? new DrizzleCandidateProfileRepository(db);
+  const candidateProfileService =
+    overrides.candidateProfileService ?? new CandidateProfileService(candidateProfileRepository);
+  const candidateProfileController =
+    overrides.candidateProfileController ?? new CandidateProfileController(candidateProfileService);
 
   const candidateAccountRepository =
     overrides.candidateAccountRepository ?? new DrizzleCandidateAccountRepository(db);
@@ -257,7 +277,6 @@ export function createContainer(
     overrides.resumeService ??
     new ResumeService(resumeRepository, fileStorageService, resumeEventPublisher);
   const resumeController = overrides.resumeController ?? new ResumeController(resumeService);
-  const candidateGuard = overrides.candidateGuard ?? requireCandidate(candidateAccountService);
   return {
     candidateAccountRepository,
     candidateAccountService,
@@ -277,7 +296,11 @@ export function createContainer(
     organizationProfileRepository,
     organizationProfileService,
     organizationProfileController,
-    candidateGuard,
+    candidateAuthorization,
+    candidateGuard: overrides.candidateGuard ?? requireCandidate(candidateAuthorization),
+    candidateProfileRepository,
+    candidateProfileService,
+    candidateProfileController,
     resumeRepository,
     fileStorageService,
     resumeEventPublisher,

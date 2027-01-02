@@ -268,11 +268,26 @@ export class AuthService implements IAuthService {
     const normalizedEmail = input.email.trim().toLowerCase();
     const existingUser = await this.userRepository.findByEmail(normalizedEmail);
 
-    if (existingUser) {
+    if (existingUser && existingUser.status !== 'UNVERIFIED') {
       throw AppError.conflict(RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS);
     }
 
     const hashedPassword = await this.passwordHasher.hash(input.password);
+
+    if (existingUser) {
+      const updatedUser = await this.userRepository.updateUnverifiedRegistration(existingUser.id, {
+        name: input.name,
+        password: hashedPassword,
+        role: input.role,
+      });
+      if (!updatedUser) {
+        throw AppError.conflict(RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS);
+      }
+
+      await this.issueAndStoreOtp(updatedUser, 'EMAIL_VERIFICATION', 0);
+      return { user: AuthMapper.toUserDto(updatedUser) };
+    }
+
     const createdUser = await this.userRepository.createUser({
       name: input.name,
       email: normalizedEmail,

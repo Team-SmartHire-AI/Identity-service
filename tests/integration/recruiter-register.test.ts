@@ -131,6 +131,20 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
         },
       });
       expect(first.status()).toBe(HTTP_STATUS.CREATED);
+      const firstBody = (await first.json()) as {
+        data: { user: { id: string } };
+      };
+
+      const unverifiedRetry = await apiContext.post(RECRUITER_REGISTER_PATH, {
+        data: {
+          companyName: 'Acme Corp',
+          email: 'HR@AcmeCorp.com',
+          password: 'Password@123',
+        },
+      });
+      expect(unverifiedRetry.status()).toBe(HTTP_STATUS.CREATED);
+
+      await repo.markEmailVerified(firstBody.data.user.id);
 
       const duplicate = await apiContext.post(RECRUITER_REGISTER_PATH, {
         data: {
@@ -158,6 +172,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
         throw AppError.conflict(RESPONSE_MESSAGES.EMAIL_ALREADY_EXISTS);
       },
       update: async () => null,
+      updateUnverifiedRegistration: async () => null,
       markEmailVerified: async () => null,
       updatePassword: async () => null,
       delete: async () => false,
@@ -187,6 +202,7 @@ test.describe('POST /api/v1/auth/recruiter/register', () => {
         throw new Error('Postgres secret connection error');
       },
       update: async () => null,
+      updateUnverifiedRegistration: async () => null,
       markEmailVerified: async () => null,
       updatePassword: async () => null,
       delete: async () => false,

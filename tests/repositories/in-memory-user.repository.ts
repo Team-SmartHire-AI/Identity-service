@@ -72,6 +72,22 @@ export class InMemoryUserRepository
     return this.create(user);
   }
 
+  public async updateUnverifiedRegistration(
+    userId: string,
+    data: { name: string; password: string; role: User['role'] },
+  ): Promise<User | null> {
+    const existing = await this.findById(userId);
+    if (!existing || existing.status !== 'UNVERIFIED') {
+      return null;
+    }
+    return this.update(userId, {
+      name: data.name,
+      password: data.password,
+      role: data.role,
+      updatedAt: new Date(),
+    });
+  }
+
   public async markEmailVerified(userId: string): Promise<User | null> {
     const existing = await this.findById(userId);
     if (!existing || existing.status !== 'UNVERIFIED') {

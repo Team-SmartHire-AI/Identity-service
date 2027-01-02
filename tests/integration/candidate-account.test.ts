@@ -18,6 +18,7 @@ test('candidate account comes from the verified session and excludes private fie
     status: 'ACTIVE',
   });
   const container = createContainer({
+    userRepository: accounts,
     candidateAccountRepository: { findByUserId: (id) => accounts.findById(id) },
   });
   const server = createApp(container).listen(0, '127.0.0.1');
