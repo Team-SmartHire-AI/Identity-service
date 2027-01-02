@@ -120,11 +120,7 @@ export class CandidateProfileService implements ICandidateProfileService {
     educationId: string,
     dto: SaveCandidateEducationRequestDto,
   ): Promise<CandidateEducationDto> {
-    const updated = await this.candidateProfileRepository.updateEducation(
-      userId,
-      educationId,
-      dto,
-    );
+    const updated = await this.candidateProfileRepository.updateEducation(userId, educationId, dto);
     if (!updated) {
       throw AppError.notFound(RESPONSE_MESSAGES.CANDIDATE_EDUCATION_NOT_FOUND);
     }

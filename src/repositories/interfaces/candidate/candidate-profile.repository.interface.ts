@@ -27,10 +27,7 @@ export interface ICandidateProfileRepository {
     data: UpdateCandidateExperienceInput,
   ): Promise<CandidateExperience | null>;
   deleteExperience(userId: string, experienceId: string): Promise<boolean>;
-  createEducation(
-    userId: string,
-    data: CreateCandidateEducationInput,
-  ): Promise<CandidateEducation>;
+  createEducation(userId: string, data: CreateCandidateEducationInput): Promise<CandidateEducation>;
   updateEducation(
     userId: string,
     educationId: string,
