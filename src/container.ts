@@ -11,18 +11,50 @@ import type { IAdminCompanyController } from './controllers/interfaces/admin/adm
 import type { IAdminProfileController } from './controllers/interfaces/admin/admin-profile.controller.interface';
 import { DrizzleAdminCompanyRepository } from './repositories/implementations/admin/drizzle-admin-company.repository';
 import { OrganizationProfileController } from './controllers/organization/organization-profile.controller';
+import {
+  OrganizationMembershipController,
+  OrganizationPermissionController,
+  OrganizationRoleController,
+} from './controllers/organization/organization-rbac.controller';
 import type { IOrganizationProfileController } from './controllers/interfaces/organization/organization-profile.controller.interface';
 import { DrizzleAdminProfileRepository } from './repositories/implementations/admin/drizzle-admin-profile.repository';
 import type { IAdminCompanyRepository } from './repositories/interfaces/admin/admin-company.repository.interface';
 import type { IAdminProfileRepository } from './repositories/interfaces/admin/admin-profile.repository.interface';
 import { AdminCompanyService } from './services/admin/admin-company.service';
 import { DrizzleOrganizationProfileRepository } from './repositories/implementations/organization/drizzle-organization-profile.repository';
+import {
+  DrizzleOrganizationAuditLogRepository,
+  DrizzleOrganizationMembershipRepository,
+  DrizzleOrganizationRoleRepository,
+  DrizzleOrganizationTransactionManager,
+  DrizzlePermissionRepository,
+  NoOpInvitationReferenceCounter,
+} from './repositories/implementations/organization/drizzle-organization-rbac.repository';
 import type { IOrganizationProfileRepository } from './repositories/interfaces/organization/organization-profile.repository.interface';
+import type {
+  IOrganizationAuditLogRepository,
+  IOrganizationInvitationReferenceCounter,
+  IOrganizationMembershipRepository,
+  IOrganizationRoleRepository,
+  IOrganizationTransactionManager,
+  IPermissionRepository,
+} from './repositories/interfaces/organization/organization-rbac.repository.interface';
 import { AdminProfileService } from './services/admin/admin-profile.service';
 import type { IAdminCompanyService } from './services/interfaces/admin/admin-company.service.interface';
 import type { IAdminProfileService } from './services/interfaces/admin/admin-profile.service.interface';
 import { OrganizationProfileService } from './services/organization/organization-profile.service';
+import {
+  OrganizationMembershipService,
+  OrganizationPermissionService,
+  OrganizationRoleService,
+} from './services/organization/organization-rbac.service';
 import type { IOrganizationProfileService } from './services/interfaces/organization/organization-profile.service.interface';
+import type {
+  IOrganizationMembershipService,
+  IOrganizationPermissionService,
+  IOrganizationRoleService,
+} from './services/interfaces/organization/organization-rbac.service.interface';
+import { requireAuthenticatedOrgUser } from './middlewares/organization-rbac.middleware';
 import { RecruiterAuthorizationService } from './services/recruiter-authorization.service';
 import type { IRecruiterAuthorizationService } from './services/interfaces/recruiter-authorization.service.interface';
 import { requireRecruiter } from './middlewares/require-recruiter.middleware';
@@ -89,6 +121,19 @@ export interface AppContainer {
   organizationProfileRepository: IOrganizationProfileRepository;
   organizationProfileService: IOrganizationProfileService;
   organizationProfileController: IOrganizationProfileController;
+  organizationRoleRepository: IOrganizationRoleRepository;
+  permissionRepository: IPermissionRepository;
+  organizationMembershipRepository: IOrganizationMembershipRepository;
+  organizationAuditLogRepository: IOrganizationAuditLogRepository;
+  organizationTransactionManager: IOrganizationTransactionManager;
+  organizationInvitationReferenceCounter: IOrganizationInvitationReferenceCounter;
+  organizationPermissionService: IOrganizationPermissionService;
+  organizationRoleService: IOrganizationRoleService;
+  organizationMembershipService: IOrganizationMembershipService;
+  organizationPermissionController: OrganizationPermissionController;
+  organizationRoleController: OrganizationRoleController;
+  organizationMembershipController: OrganizationMembershipController;
+  organizationAuthGuard: RequestHandler;
   googleUserRepository: IGoogleUserRepository;
   googleProvider?: IGoogleProvider;
   googleAuthService?: IGoogleAuthService;
@@ -208,9 +253,52 @@ export function createContainer(
     new RecruiterAuthorizationService(tokenService, userRepository, refreshTokenRepository);
   const organizationProfileRepository =
     overrides.organizationProfileRepository ?? new DrizzleOrganizationProfileRepository(db);
+  const organizationRoleRepository =
+    overrides.organizationRoleRepository ?? new DrizzleOrganizationRoleRepository(db);
+  const permissionRepository =
+    overrides.permissionRepository ?? new DrizzlePermissionRepository(db);
+  const organizationMembershipRepository =
+    overrides.organizationMembershipRepository ?? new DrizzleOrganizationMembershipRepository(db);
+  const organizationAuditLogRepository =
+    overrides.organizationAuditLogRepository ?? new DrizzleOrganizationAuditLogRepository(db);
+  const organizationTransactionManager =
+    overrides.organizationTransactionManager ?? new DrizzleOrganizationTransactionManager(db);
+  const organizationInvitationReferenceCounter =
+    overrides.organizationInvitationReferenceCounter ?? new NoOpInvitationReferenceCounter();
+  const organizationPermissionService =
+    overrides.organizationPermissionService ??
+    new OrganizationPermissionService(
+      organizationMembershipRepository,
+      organizationRoleRepository,
+      permissionRepository,
+    );
+  const organizationRoleService =
+    overrides.organizationRoleService ??
+    new OrganizationRoleService(
+      organizationRoleRepository,
+      organizationTransactionManager,
+      organizationInvitationReferenceCounter,
+    );
+  const organizationMembershipService =
+    overrides.organizationMembershipService ??
+    new OrganizationMembershipService(
+      organizationMembershipRepository,
+      organizationTransactionManager,
+    );
+  const organizationPermissionController =
+    overrides.organizationPermissionController ??
+    new OrganizationPermissionController(organizationPermissionService);
+  const organizationRoleController =
+    overrides.organizationRoleController ?? new OrganizationRoleController(organizationRoleService);
+  const organizationMembershipController =
+    overrides.organizationMembershipController ??
+    new OrganizationMembershipController(organizationMembershipService);
+  const organizationAuthGuard =
+    overrides.organizationAuthGuard ??
+    requireAuthenticatedOrgUser(tokenService, userRepository, refreshTokenRepository);
   const organizationProfileService =
     overrides.organizationProfileService ??
-    new OrganizationProfileService(organizationProfileRepository);
+    new OrganizationProfileService(organizationProfileRepository, organizationTransactionManager);
   const organizationProfileController =
     overrides.organizationProfileController ??
     new OrganizationProfileController(organizationProfileService);
@@ -231,6 +319,19 @@ export function createContainer(
     organizationProfileRepository,
     organizationProfileService,
     organizationProfileController,
+    organizationRoleRepository,
+    permissionRepository,
+    organizationMembershipRepository,
+    organizationAuditLogRepository,
+    organizationTransactionManager,
+    organizationInvitationReferenceCounter,
+    organizationPermissionService,
+    organizationRoleService,
+    organizationMembershipService,
+    organizationPermissionController,
+    organizationRoleController,
+    organizationMembershipController,
+    organizationAuthGuard,
     googleUserRepository,
     googleProvider,
     googleAuthService,

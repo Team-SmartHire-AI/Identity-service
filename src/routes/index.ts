@@ -2,6 +2,10 @@ import { createAdminRouter } from './admin.routes';
 import { createAdminCompanyRouter } from './admin/admin-company.routes';
 import { createAdminProfileRouter } from './admin/admin-profile.routes';
 import { createOrganizationProfileRouter } from './organization/organization-profile.routes';
+import {
+  createOrganizationRbacRouter,
+  type OrganizationRbacRouterDependencies,
+} from './organization/organization-rbac.routes';
 import { Router, type RequestHandler } from 'express';
 import type { AppContainer } from '../container';
 import { API_ROUTES } from '../constants/index';
@@ -22,6 +26,7 @@ export function createApiRouter(
   adminCompanyController?: IAdminCompanyController,
   organizationProfileController?: IOrganizationProfileController,
   recruiterGuard?: RequestHandler,
+  organizationRbac?: OrganizationRbacRouterDependencies,
 ): Router {
   const router = Router();
 
@@ -44,6 +49,9 @@ export function createApiRouter(
       API_ROUTES.ORGANIZATION_PREFIX,
       createOrganizationProfileRouter(organizationProfileController, recruiterGuard),
     );
+  }
+  if (organizationRbac) {
+    router.use(API_ROUTES.ORGANIZATIONS_PREFIX, createOrganizationRbacRouter(organizationRbac));
   }
   router.use(API_ROUTES.AUTH_PREFIX, createGoogleRouter(google));
   router.use(API_ROUTES.AUTH_PREFIX, createGithubRouter(github));

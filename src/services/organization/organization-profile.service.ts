@@ -7,10 +7,14 @@ import type {
 import { AppError } from '../../errors/app.error';
 import { OrganizationProfileMapper } from '../../mappers/organization-profile.mapper';
 import type { IOrganizationProfileRepository } from '../../repositories/interfaces/organization/organization-profile.repository.interface';
+import type { IOrganizationTransactionManager } from '../../repositories/interfaces/organization/organization-rbac.repository.interface';
 import type { IOrganizationProfileService } from '../interfaces/organization/organization-profile.service.interface';
 
 export class OrganizationProfileService implements IOrganizationProfileService {
-  constructor(private readonly organizationProfileRepository: IOrganizationProfileRepository) {}
+  constructor(
+    private readonly organizationProfileRepository: IOrganizationProfileRepository,
+    private readonly organizationTxManager?: IOrganizationTransactionManager,
+  ) {}
 
   async getProfile(userId: string): Promise<OrganizationProfileDto | null> {
     const existing = await this.organizationProfileRepository.findByUserId(userId);
@@ -39,6 +43,13 @@ export class OrganizationProfileService implements IOrganizationProfileService {
       logoUrl: dto.logoUrl ?? null,
       bannerUrl: dto.bannerUrl ?? null,
     });
+
+    if (this.organizationTxManager) {
+      await this.organizationTxManager.runInOrganizationTransaction(created.id, async (repos) => {
+        const systemRoles = await repos.roleRepository.ensureSystemRoles(created.id, userId);
+        await repos.membershipRepository.createOrActivate(created.id, userId, systemRoles.OWNER.id);
+      });
+    }
 
     return OrganizationProfileMapper.toDto(created);
   }

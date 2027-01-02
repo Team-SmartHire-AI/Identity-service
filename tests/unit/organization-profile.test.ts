@@ -130,11 +130,31 @@ describe('Organization Profile API', () => {
       }),
     } as unknown as ITokenService;
 
+    const organizationTransactionManager = {
+      runInOrganizationTransaction: vi.fn(async (_orgId: string, work) =>
+        work({
+          roleRepository: {
+            ensureSystemRoles: vi.fn(async () => ({
+              OWNER: { id: 'role-owner' },
+              MANAGER: { id: 'role-manager' },
+              RECRUITER: { id: 'role-recruiter' },
+            })),
+          },
+          permissionRepository: {},
+          membershipRepository: {
+            createOrActivate: vi.fn(async () => ({})),
+          },
+          auditLogRepository: {},
+        }),
+      ),
+    } as never;
+
     const container = createContainer({
       userRepository,
       refreshTokenRepository,
       tokenService,
       organizationProfileRepository: orgRepo,
+      organizationTransactionManager,
     });
 
     const app = createApp(container);
